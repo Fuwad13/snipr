@@ -1,17 +1,17 @@
 package main
 
 import (
-	"fmt"
-	"log/slog"
 	"net/http"
 	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
+	"go.uber.org/zap"
 )
 
 type application struct {
 	config config
+	logger *zap.SugaredLogger
 }
 
 func (app *application) mount() http.Handler {
@@ -39,13 +39,14 @@ func (app *application) run(h http.Handler) error {
 		IdleTimeout:  time.Minute,
 	}
 
-	slog.Info(fmt.Sprintf("Server is listening on port %s", app.config.addr))
+	app.logger.Infow("Server is listening", "addr", app.config.addr)
 
 	return srv.ListenAndServe()
 }
 
 type config struct {
 	addr string
+	env string
 	db   dbConfig
 }
 
