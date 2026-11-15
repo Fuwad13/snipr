@@ -4,14 +4,18 @@ import (
 	"net/http"
 	"time"
 
+	repo "github.com/Fuwad13/snip/internal/db/postgresql/sqlc"
+	"github.com/Fuwad13/snip/internal/users"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
+	"github.com/jackc/pgx/v5"
 	"go.uber.org/zap"
 )
 
 type application struct {
 	config config
 	logger *zap.SugaredLogger
+	db     *pgx.Conn
 }
 
 func (app *application) mount() http.Handler {
@@ -27,6 +31,9 @@ func (app *application) mount() http.Handler {
 		w.Write([]byte("all good"))
 	})
 
+	userService := users.NewService(repo.New(app.db))
+	userHandler := users.NewHandler(userService)
+	r.Get("/users", userHandler.ListUsers)
 	return r
 }
 
@@ -46,7 +53,7 @@ func (app *application) run(h http.Handler) error {
 
 type config struct {
 	addr string
-	env string
+	env  string
 	db   dbConfig
 }
 

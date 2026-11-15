@@ -33,6 +33,7 @@ func main() {
 	app := application{
 		config: cfg,
 		logger: logger,
+		db: conn,
 	}
 
 	if err := app.run(app.mount()); err != nil {
