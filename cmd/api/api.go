@@ -23,6 +23,10 @@ func (app *application) mount() http.Handler {
 	r.Use(middleware.Recoverer)
 
 	r.Use(middleware.Timeout(60 * time.Second))
+	r.Get("/health", func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte("all good"))
+	})
+
 	return r
 }
 
@@ -42,9 +46,9 @@ func (app *application) run(h http.Handler) error {
 
 type config struct {
 	addr string
-	db   dbconfig
+	db   dbConfig
 }
 
-type dbconfig struct {
+type dbConfig struct {
 	dsn string
 }

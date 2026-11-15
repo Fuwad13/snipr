@@ -3,12 +3,14 @@ package main
 import (
 	"log/slog"
 	"os"
+
+	"github.com/Fuwad13/snip/internal/env"
 )
 
 func main() {
 	cfg := config{
-		addr: ":8080",
-		db:   dbconfig{},
+		addr: env.GetString("ADDR", ":8080"),
+		db:   dbConfig{},
 	}
 
 	api := application{
