@@ -1,7 +1,8 @@
 package main
 
 import (
-	"log"
+	"fmt"
+	"log/slog"
 	"net/http"
 	"time"
 
@@ -34,7 +35,7 @@ func (app *application) run(h http.Handler) error {
 		IdleTimeout:  time.Minute,
 	}
 
-	log.Printf("Server is listening on port %s", app.config.addr)
+	slog.Info(fmt.Sprintf("Server is listening on port %s", app.config.addr))
 
 	return srv.ListenAndServe()
 }
