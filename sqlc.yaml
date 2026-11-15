@@ -9,4 +9,4 @@ sql:
         out: "./internal/db/postgresql/sqlc"
         sql_package: "pgx/v5"
         emit_json_tags: true
-        emit_interfaces: true
+        emit_interface: true
