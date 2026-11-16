@@ -2,9 +2,10 @@ package main
 
 import (
 	"context"
+	"time"
 
 	"github.com/Fuwad13/snip/internal/env"
-	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"go.uber.org/zap"
 )
 
@@ -22,21 +23,36 @@ func main() {
 		},
 	}
 
-	conn, err := pgx.Connect(ctx, cfg.db.dsn)
+	poolCfg, err := pgxpool.ParseConfig(cfg.db.dsn)
 	if err != nil {
-		logger.Fatal("Unable to connect to database", zap.Error(err))
+		logger.Fatalw("Unable to parse database config", "error", err)
 	}
-	defer conn.Close(ctx)
 
-	logger.Infow("Connected to database.")
+	poolCfg.MaxConns = 25
+	poolCfg.MinConns = 5
+	poolCfg.MaxConnLifetime = time.Hour
+	poolCfg.MaxConnIdleTime = 30 * time.Minute
+	poolCfg.HealthCheckPeriod = 1 * time.Minute
+
+	pool, err := pgxpool.NewWithConfig(ctx, poolCfg)
+	if err != nil {
+		logger.Fatalw("Unable to create database connection pool", "error", err)
+	}
+	defer pool.Close()
+
+	if err := pool.Ping(ctx); err != nil {
+		logger.Fatalw("Unable to ping database", "error", err)
+	}
+
+	logger.Infow("Connected to database pool.")
 
 	app := application{
 		config: cfg,
 		logger: logger,
-		db: conn,
+		db:     pool,
 	}
 
 	if err := app.run(app.mount()); err != nil {
-		logger.Fatal("Failed to start server", zap.Error(err))
+		logger.Fatalw("Failed to start server", "error", err)
 	}
 }
