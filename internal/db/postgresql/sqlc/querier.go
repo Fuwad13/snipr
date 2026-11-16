@@ -7,12 +7,12 @@ package repo
 import (
 	"context"
 
-	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/google/uuid"
 )
 
 type Querier interface {
-	GetUserByID(ctx context.Context, id pgtype.UUID) (User, error)
-	ListUsers(ctx context.Context) ([]User, error)
+	GetUserByID(ctx context.Context, id uuid.UUID) (User, error)
+	GetUsers(ctx context.Context) ([]User, error)
 }
 
 var _ Querier = (*Queries)(nil)

@@ -43,7 +43,7 @@ func (app *application) mount() http.Handler {
 
 	userService := users.NewService(repo.New(app.db))
 	userHandler := users.NewHandler(userService)
-	r.Get("/users", userHandler.ListUsers)
+	r.Get("/users", userHandler.GetUsers)
 	return r
 }
 

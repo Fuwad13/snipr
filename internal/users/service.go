@@ -7,17 +7,17 @@ import (
 )
 
 type Service interface {
-	ListUsers(ctx context.Context) ([]repo.User, error)
+	GetUsers(ctx context.Context) ([]repo.User, error)
 }
 
 type svc struct {
-	repo repo.Querier
+	repo userRepository
 }
 
-func NewService(repo repo.Querier) Service {
+func NewService(repo userRepository) Service {
 	return &svc{repo: repo}
 }
 
-func (s *svc) ListUsers(ctx context.Context) ([]repo.User, error) {
-	return s.repo.ListUsers(ctx)
+func (s *svc) GetUsers(ctx context.Context) ([]repo.User, error) {
+	return s.repo.GetUsers(ctx)
 }
