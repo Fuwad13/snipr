@@ -39,17 +39,15 @@ func (app *application) mount() http.Handler {
 	}))
 
 	r.Use(middleware.Timeout(60 * time.Second))
-	r.Get("/health", func(w http.ResponseWriter, r *http.Request) {
-		w.Write([]byte("all good"))
-	})
-
-	userService := users.NewService(repo.New(app.db))
-	userHandler := users.NewHandler(userService)
+	queries := repo.New(app.db)
+	userService := users.NewService(users.NewRepository(queries))
+	userHandler := users.NewHandler(userService, app.validate, app.logger)
 	r.Route("/v1", func(r chi.Router) {
 		r.Get("/health", func(w http.ResponseWriter, r *http.Request) {
 			w.Write([]byte("all good"))
 		})
 		r.Get("/users", userHandler.GetUsers)
+		r.Post("/users", userHandler.CreateUser)
 	})
 	return r
 }

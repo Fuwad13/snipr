@@ -1,5 +1,5 @@
 -- name: GetUsers :many
-SELECT 
+SELECT
   *
 FROM
   "user";

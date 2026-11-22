@@ -1,7 +1,7 @@
 version: "2"
 sql:
   - engine: "postgresql"
-    queries: "./internal/db/postgresql/sqlc/queries.sql"
+    queries: "./internal/db/postgresql/queries"
     schema: "./internal/db/postgresql/migrations"
     gen:
       go:
