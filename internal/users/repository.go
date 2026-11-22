@@ -10,10 +10,14 @@ type userRepository struct {
 	q *repo.Queries
 }
 
-func NewRepository(q *repo.Queries) *userRepository {
+func NewUserRepository(q *repo.Queries) *userRepository {
 	return &userRepository{q: q}
 }
 
 func (r *userRepository) GetUsers(ctx context.Context) ([]repo.User, error) {
 	return r.q.GetUsers(ctx)
+}
+
+func (r *userRepository) CreateUser(ctx context.Context, arg repo.CreateUserParams) (repo.User, error) {
+	return r.q.CreateUser(ctx, arg)
 }

@@ -10,21 +10,21 @@ import (
 	"go.uber.org/zap"
 )
 
-type Handler struct {
+type UserHandler struct {
 	service  *userService
 	validate *validator.Validate
 	logger   *zap.SugaredLogger
 }
 
-func NewHandler(service *userService, v *validator.Validate, logger *zap.SugaredLogger) *Handler {
-	return &Handler{
+func NewUserHandler(service *userService, v *validator.Validate, logger *zap.SugaredLogger) *UserHandler {
+	return &UserHandler{
 		service:  service,
 		validate: v,
 		logger:   logger,
 	}
 }
 
-func (h *Handler) GetUsers(w http.ResponseWriter, r *http.Request) {
+func (h *UserHandler) GetUsers(w http.ResponseWriter, r *http.Request) {
 	users, err := h.service.GetUsers(r.Context())
 	if err != nil {
 		h.logger.Errorw("Failed to get users", "error", err)
@@ -39,23 +39,27 @@ func (h *Handler) GetUsers(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (h *Handler) CreateUser(w http.ResponseWriter, r *http.Request) {
+func (h *UserHandler) CreateUser(w http.ResponseWriter, r *http.Request) {
 	var req CreateUserRequest
 	if !jsonx.ReadAndValidate(w, r, h.validate, &req) {
 		return
 	}
 
-	response := map[string]string{
-		"id":      "dummy-user-id",
-		"name":    "Dummy User",
-		"email":   "dummy@example.com",
-		"message": "user created",
+	user, err := h.service.CreateUser(r.Context(), req)
+	if err != nil {
+		h.logger.Errorw("Failed to create user", "error", err)
+		h.handleError(w, r, err)
+		return
 	}
 
-	_ = jsonx.Write(w, http.StatusCreated, response)
+	if err := jsonx.Write(w, http.StatusCreated, toUserResponse(user)); err != nil {
+		h.logger.Errorw("Failed to write user response", "error", err)
+		h.handleError(w, r, err)
+		return
+	}
 }
 
-func (h *Handler) handleError(w http.ResponseWriter, r *http.Request, err error) {
+func (h *UserHandler) handleError(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.Is(err, ErrUserNotFound):
 		_ = jsonx.WriteError(w, http.StatusNotFound, "user not found")

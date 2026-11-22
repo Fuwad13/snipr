@@ -7,21 +7,17 @@ import (
 	"github.com/google/uuid"
 )
 
-type UserBase struct {
-	Username string `json:"username" validate:"required,alphanum,min=3,max=30"`
-	FullName string `json:"full_name" validate:"omitempty,min=2,max=100"`
-	Email    string `json:"email" validate:"required,email"`
-}
-
 type CreateUserRequest struct {
-	UserBase
+	Username string `json:"username" validate:"required,alphanum,min=3,max=30"`
+	FullName string `json:"full_name" validate:"required,min=2,max=100"`
+	Email    string `json:"email" validate:"required,email"`
 	Password string `json:"password" validate:"required,min=8,max=72"`
 }
 
 type UserResponse struct {
 	ID        uuid.UUID `json:"id"`
 	Username  string    `json:"username"`
-	FullName  string    `json:"full_name,omitempty"`
+	FullName  string    `json:"full_name"`
 	Email     string    `json:"email"`
 	CreatedAt time.Time `json:"created_at"`
 }
