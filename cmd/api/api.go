@@ -10,21 +10,23 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/go-chi/cors"
+	"github.com/go-playground/validator/v10"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"go.uber.org/zap"
 )
 
 type application struct {
-	config config
-	logger *zap.SugaredLogger
-	db     *pgxpool.Pool
+	config   config
+	logger   *zap.SugaredLogger
+	db       *pgxpool.Pool
+	validate *validator.Validate
 }
 
 func (app *application) mount() http.Handler {
 	r := chi.NewRouter()
 
 	r.Use(middleware.RequestID)
-	r.Use(middleware.ClientIPFromRemoteAddr) // pick one ClientIPFrom* based on your infra, see below
+	r.Use(middleware.ClientIPFromRemoteAddr)
 	r.Use(middleware.Logger)
 	r.Use(middleware.Recoverer)
 	r.Use(cors.Handler(cors.Options{
@@ -33,7 +35,7 @@ func (app *application) mount() http.Handler {
 		AllowedHeaders:   []string{"Accept", "Authorization", "Content-Type", "X-CSRF-Token"},
 		ExposedHeaders:   []string{"Link"},
 		AllowCredentials: false,
-		MaxAge:           300, // Maximum value not ignored by any of major browsers
+		MaxAge:           300,
 	}))
 
 	r.Use(middleware.Timeout(60 * time.Second))
@@ -43,7 +45,12 @@ func (app *application) mount() http.Handler {
 
 	userService := users.NewService(repo.New(app.db))
 	userHandler := users.NewHandler(userService)
-	r.Get("/users", userHandler.GetUsers)
+	r.Route("/v1", func(r chi.Router) {
+		r.Get("/health", func(w http.ResponseWriter, r *http.Request) {
+			w.Write([]byte("all good"))
+		})
+		r.Get("/users", userHandler.GetUsers)
+	})
 	return r
 }
 

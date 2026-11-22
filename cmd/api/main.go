@@ -2,9 +2,12 @@ package main
 
 import (
 	"context"
+	"reflect"
+	"strings"
 	"time"
 
 	"github.com/Fuwad13/snip/internal/env"
+	"github.com/go-playground/validator/v10"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"go.uber.org/zap"
 )
@@ -45,11 +48,19 @@ func main() {
 	}
 
 	logger.Infow("Connected to database pool.")
-
+	v := validator.New(validator.WithRequiredStructEnabled())
+	v.RegisterTagNameFunc(func(fld reflect.StructField) string {
+		name := strings.SplitN(fld.Tag.Get("json"), ",", 2)[0]
+		if name == "-" {
+			return ""
+		}
+		return name
+	})
 	app := application{
-		config: cfg,
-		logger: logger,
-		db:     pool,
+		config:   cfg,
+		logger:   logger,
+		db:       pool,
+		validate: v,
 	}
 
 	if err := app.run(app.mount()); err != nil {

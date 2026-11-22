@@ -1,9 +1,10 @@
 package users
 
 import (
-	"encoding/json"
 	"log"
 	"net/http"
+
+	"github.com/Fuwad13/snip/internal/httpx"
 )
 
 type handler struct {
@@ -24,5 +25,9 @@ func (h *handler) GetUsers(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	json.NewEncoder(w).Encode(users)
+	if err := httpx.WriteJSON(w, http.StatusOK, users); err != nil {
+		log.Println(err)
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
 }
