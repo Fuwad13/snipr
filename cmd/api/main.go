@@ -10,6 +10,23 @@ import (
 	"go.uber.org/zap"
 )
 
+const version = "1.1.0"
+
+//	@title			SNIP API
+//	@description	API for SNIP URL shortener service
+
+//	@contact.name	SNIP API Support
+//	@contact.url	http://www.swagger.io/support
+//	@contact.email	snipurl@gmail.com
+
+//	@license.name	Apache 2.0
+//	@license.url	http://www.apache.org/licenses/LICENSE-2.0.html
+
+//	@BasePath	/v1
+
+// @securityDefinitions.apikey	ApiKeyAuth
+// @in							header
+// @name						Authorization
 func main() {
 	ctx := context.Background()
 
@@ -22,6 +39,7 @@ func main() {
 		db: dbConfig{
 			dsn: env.GetString("GOOSE_DBSTRING", "host=localhost port=5432 user=postgres password=postgres dbname=snip sslmode=disable"),
 		},
+		apiURL: env.GetString("EXTERNAL_URL", "localhost:8080"),
 	}
 
 	poolCfg, err := pgxpool.ParseConfig(cfg.db.dsn)

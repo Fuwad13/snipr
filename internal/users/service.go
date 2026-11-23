@@ -22,7 +22,7 @@ func (s *userService) CreateUser(ctx context.Context, req CreateUserRequest) (re
 	return s.repo.CreateUser(ctx, repo.CreateUserParams{
 		Username:     req.Username,
 		FullName:     req.FullName,
-		Email:          req.Email,
+		Email:        req.Email,
 		PasswordHash: req.Password,
 	})
 }

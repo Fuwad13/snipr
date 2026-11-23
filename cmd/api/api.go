@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/Fuwad13/snip/docs"
 	repo "github.com/Fuwad13/snip/internal/db/postgresql/sqlc"
 	"github.com/Fuwad13/snip/internal/env"
 	"github.com/Fuwad13/snip/internal/users"
@@ -12,6 +13,7 @@ import (
 	"github.com/go-chi/cors"
 	"github.com/go-playground/validator/v10"
 	"github.com/jackc/pgx/v5/pgxpool"
+	httpSwagger "github.com/swaggo/http-swagger/v2"
 	"go.uber.org/zap"
 )
 
@@ -46,6 +48,7 @@ func (app *application) mount() http.Handler {
 		r.Get("/health", func(w http.ResponseWriter, r *http.Request) {
 			w.Write([]byte("all good"))
 		})
+		r.Get("/swagger/*", httpSwagger.Handler(httpSwagger.URL("doc.json")))
 		r.Get("/users", userHandler.GetUsers)
 		r.Post("/users", userHandler.CreateUser)
 	})
@@ -53,6 +56,11 @@ func (app *application) mount() http.Handler {
 }
 
 func (app *application) run(h http.Handler) error {
+
+	docs.SwaggerInfo.Version = version
+	docs.SwaggerInfo.Host = app.config.apiURL
+	docs.SwaggerInfo.BasePath = "/v1"
+
 	srv := http.Server{
 		Addr:         app.config.addr,
 		Handler:      h,
@@ -67,9 +75,10 @@ func (app *application) run(h http.Handler) error {
 }
 
 type config struct {
-	addr string
-	env  string
-	db   dbConfig
+	addr   string
+	env    string
+	db     dbConfig
+	apiURL string
 }
 
 type dbConfig struct {
