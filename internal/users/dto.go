@@ -7,7 +7,7 @@ import (
 	"github.com/google/uuid"
 )
 
-type CreateUserRequest struct {
+type createUserPayload struct {
 	Username string `json:"username" validate:"required,alphanum,min=3,max=30"`
 	FullName string `json:"full_name" validate:"required,min=2,max=100"`
 	Email    string `json:"email" validate:"required,email"`

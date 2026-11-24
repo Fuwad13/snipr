@@ -24,7 +24,7 @@ const version = "1.1.0"
 
 //	@BasePath	/v1
 
-// @securityDefinitions.apikey	ApiKeyAuth
+// @securityDefinitions.apikey	BearerAuth
 // @in							header
 // @name						Authorization
 func main() {

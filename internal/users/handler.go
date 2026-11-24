@@ -40,7 +40,7 @@ func (h *UserHandler) GetUsers(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *UserHandler) CreateUser(w http.ResponseWriter, r *http.Request) {
-	var req CreateUserRequest
+	var req createUserPayload
 	if !jsonx.ReadAndValidate(w, r, h.validate, &req) {
 		return
 	}

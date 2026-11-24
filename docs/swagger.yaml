@@ -11,7 +11,7 @@ info:
   title: SNIP API
 paths: {}
 securityDefinitions:
-  ApiKeyAuth:
+  BearerAuth:
     in: header
     name: Authorization
     type: apiKey

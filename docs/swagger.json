@@ -16,7 +16,7 @@
     "basePath": "/v1",
     "paths": {},
     "securityDefinitions": {
-        "ApiKeyAuth": {
+        "BearerAuth": {
             "type": "apiKey",
             "name": "Authorization",
             "in": "header"

@@ -1,0 +1,20 @@
+package auth
+
+import (
+	"context"
+
+	repo "github.com/Fuwad13/snip/internal/db/postgresql/sqlc"
+	"github.com/google/uuid"
+)
+
+type authRepository struct {
+	q *repo.Queries
+}
+
+func NewAuthRepository(q *repo.Queries) *authRepository {
+	return &authRepository{q: q}
+}
+
+func (r *authRepository) getUserByID(ctx context.Context, id uuid.UUID) (repo.User, error) {
+	return r.q.GetUserByID(ctx, id)
+}
