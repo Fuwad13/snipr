@@ -13,7 +13,6 @@ import (
 type User struct {
 	ID           uuid.UUID `json:"id"`
 	Username     string    `json:"username"`
-	FullName     string    `json:"full_name"`
 	Email        string    `json:"email"`
 	PasswordHash string    `json:"password_hash"`
 	CreatedAt    time.Time `json:"created_at"`

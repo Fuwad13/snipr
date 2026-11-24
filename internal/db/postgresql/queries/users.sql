@@ -14,8 +14,8 @@ WHERE
 
 -- name: CreateUser :one
 INSERT INTO
-  "user" (username, full_name, email, password_hash)
+  "user" (username, email, password_hash)
 VALUES
-  ($1, $2, $3, $4)
+  ($1, $2, $3)
 RETURNING
   *;

@@ -13,32 +13,25 @@ import (
 
 const createUser = `-- name: CreateUser :one
 INSERT INTO
-  "user" (username, full_name, email, password_hash)
+  "user" (username, email, password_hash)
 VALUES
-  ($1, $2, $3, $4)
+  ($1, $2, $3)
 RETURNING
-  id, username, full_name, email, password_hash, created_at
+  id, username, email, password_hash, created_at
 `
 
 type CreateUserParams struct {
 	Username     string `json:"username"`
-	FullName     string `json:"full_name"`
 	Email        string `json:"email"`
 	PasswordHash string `json:"password_hash"`
 }
 
 func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, error) {
-	row := q.db.QueryRow(ctx, createUser,
-		arg.Username,
-		arg.FullName,
-		arg.Email,
-		arg.PasswordHash,
-	)
+	row := q.db.QueryRow(ctx, createUser, arg.Username, arg.Email, arg.PasswordHash)
 	var i User
 	err := row.Scan(
 		&i.ID,
 		&i.Username,
-		&i.FullName,
 		&i.Email,
 		&i.PasswordHash,
 		&i.CreatedAt,
@@ -48,7 +41,7 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 
 const getUserByID = `-- name: GetUserByID :one
 SELECT 
-  id, username, full_name, email, password_hash, created_at
+  id, username, email, password_hash, created_at
 FROM
   "user"
 WHERE
@@ -61,7 +54,6 @@ func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (User, error) {
 	err := row.Scan(
 		&i.ID,
 		&i.Username,
-		&i.FullName,
 		&i.Email,
 		&i.PasswordHash,
 		&i.CreatedAt,
@@ -71,7 +63,7 @@ func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (User, error) {
 
 const getUsers = `-- name: GetUsers :many
 SELECT
-  id, username, full_name, email, password_hash, created_at
+  id, username, email, password_hash, created_at
 FROM
   "user"
 `
@@ -88,7 +80,6 @@ func (q *Queries) GetUsers(ctx context.Context) ([]User, error) {
 		if err := rows.Scan(
 			&i.ID,
 			&i.Username,
-			&i.FullName,
 			&i.Email,
 			&i.PasswordHash,
 			&i.CreatedAt,

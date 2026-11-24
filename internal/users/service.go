@@ -21,7 +21,6 @@ func (s *userService) GetUsers(ctx context.Context) ([]repo.User, error) {
 func (s *userService) CreateUser(ctx context.Context, req createUserPayload) (repo.User, error) {
 	return s.repo.CreateUser(ctx, repo.CreateUserParams{
 		Username:     req.Username,
-		FullName:     req.FullName,
 		Email:        req.Email,
 		PasswordHash: req.Password,
 	})
