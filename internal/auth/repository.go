@@ -18,3 +18,7 @@ func NewAuthRepository(q *repo.Queries) *authRepository {
 func (r *authRepository) getUserByID(ctx context.Context, id uuid.UUID) (repo.User, error) {
 	return r.q.GetUserByID(ctx, id)
 }
+
+func (r *authRepository) createUser(ctx context.Context, arg repo.CreateUserParams) (repo.User, error) {
+	return r.q.CreateUser(ctx, arg)
+}

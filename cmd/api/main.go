@@ -4,13 +4,12 @@ import (
 	"context"
 	"time"
 
-	"github.com/Fuwad13/snip/internal/env"
+	"github.com/Fuwad13/snip/internal/auth"
+	"github.com/Fuwad13/snip/internal/config"
 	"github.com/Fuwad13/snip/internal/jsonx"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"go.uber.org/zap"
 )
-
-const version = "1.1.0"
 
 //	@title			SNIP API
 //	@description	API for SNIP URL shortener service
@@ -33,16 +32,11 @@ func main() {
 	logger := zap.Must(zap.NewProduction()).Sugar()
 	defer logger.Sync()
 
-	cfg := config{
-		addr: env.GetString("ADDR", ":8080"),
-		env:  env.GetString("ENV", "development"),
-		db: dbConfig{
-			dsn: env.GetString("GOOSE_DBSTRING", "host=localhost port=5432 user=postgres password=postgres dbname=snip sslmode=disable"),
-		},
-		apiURL: env.GetString("EXTERNAL_URL", "localhost:8080"),
-	}
+	appCfg := config.NewAppConfig()
+	dbCfg := config.NewDBConfig()
+	jwtCfg := config.NewJWTConfig()
 
-	poolCfg, err := pgxpool.ParseConfig(cfg.db.dsn)
+	poolCfg, err := pgxpool.ParseConfig(dbCfg.DSN)
 	if err != nil {
 		logger.Fatalw("Unable to parse database config", "error", err)
 	}
@@ -52,6 +46,8 @@ func main() {
 	poolCfg.MaxConnLifetime = time.Hour
 	poolCfg.MaxConnIdleTime = 30 * time.Minute
 	poolCfg.HealthCheckPeriod = 1 * time.Minute
+
+	jwtAuth := auth.NewJWTAuthenticator(jwtCfg.Secret, jwtCfg.Audience, jwtCfg.Issuer, jwtCfg.Expiry)
 
 	pool, err := pgxpool.NewWithConfig(ctx, poolCfg)
 	if err != nil {
@@ -64,14 +60,16 @@ func main() {
 	}
 
 	logger.Infow("Connected to database pool.")
-	app := application{
-		config:   cfg,
-		logger:   logger,
-		db:       pool,
-		validate: jsonx.NewValidator(),
-	}
+	app := newApplication(
+		appCfg,
+		logger,
+		pool,
+		jsonx.NewValidator(),
+	)
 
-	if err := app.run(app.mount()); err != nil {
+	app.mount(jwtAuth)
+
+	if err := app.run(appCfg); err != nil {
 		logger.Fatalw("Failed to start server", "error", err)
 	}
 }

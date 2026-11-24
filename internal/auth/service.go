@@ -3,11 +3,13 @@ package auth
 import (
 	"context"
 	"net/http"
+	"time"
 
 	repo "github.com/Fuwad13/snip/internal/db/postgresql/sqlc"
 	"github.com/Fuwad13/snip/internal/jsonx"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
+	"golang.org/x/crypto/bcrypt"
 )
 
 type AuthService struct {
@@ -17,6 +19,37 @@ type AuthService struct {
 
 func NewAuthService(repo *authRepository, jwtAuth *JWTAuthenticator) *AuthService {
 	return &AuthService{repo: repo, jwtAuth: jwtAuth}
+}
+
+func (s *AuthService) SignUpUser(ctx context.Context, req registerUserPayload) (repo.User, string, error) {
+	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost)
+	if err != nil {
+		return repo.User{}, "", err
+	}
+
+	user, err := s.repo.createUser(ctx, repo.CreateUserParams{
+		Username:     req.Username,
+		Email:        req.Email,
+		PasswordHash: string(hashedPassword),
+	})
+	if err != nil {
+		return repo.User{}, "", err
+	}
+
+	claims := jwt.MapClaims{
+		"sub": user.ID.String(),
+		"aud": s.jwtAuth.aud,
+		"iss": s.jwtAuth.iss,
+		"iat": time.Now().Unix(),
+		"exp": time.Now().Add(s.jwtAuth.exp).Unix(),
+	}
+
+	token, err := s.jwtAuth.GenerateToken(claims)
+	if err != nil {
+		return repo.User{}, "", err
+	}
+
+	return user, token, nil
 }
 
 func (s *AuthService) GetUserByID(ctx context.Context, id uuid.UUID) (repo.User, error) {
@@ -55,7 +88,6 @@ func (s *AuthService) AuthenticateToken(ctx context.Context, token string, w htt
 	return AuthenticatedUser{
 		ID:       user.ID,
 		Username: user.Username,
-		FullName: user.FullName,
 		Email:    user.Email,
 	}, nil
 }

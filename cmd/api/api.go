@@ -5,8 +5,9 @@ import (
 	"time"
 
 	"github.com/Fuwad13/snip/docs"
+	"github.com/Fuwad13/snip/internal/auth"
+	"github.com/Fuwad13/snip/internal/config"
 	repo "github.com/Fuwad13/snip/internal/db/postgresql/sqlc"
-	"github.com/Fuwad13/snip/internal/env"
 	"github.com/Fuwad13/snip/internal/users"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
@@ -18,21 +19,32 @@ import (
 )
 
 type application struct {
-	config   config
+	mux      http.Handler
 	logger   *zap.SugaredLogger
 	db       *pgxpool.Pool
 	validate *validator.Validate
+	env      string
 }
 
-func (app *application) mount() http.Handler {
+func newApplication(cfg *config.AppConfig, logger *zap.SugaredLogger, db *pgxpool.Pool, validate *validator.Validate) *application {
+	return &application{
+		logger:   logger,
+		db:       db,
+		validate: validate,
+		env:      cfg.Env,
+	}
+}
+
+func (app *application) mount(jwtAuth *auth.JWTAuthenticator) {
 	r := chi.NewRouter()
 
 	r.Use(middleware.RequestID)
 	r.Use(middleware.ClientIPFromRemoteAddr)
 	r.Use(middleware.Logger)
 	r.Use(middleware.Recoverer)
+	allowedOrigins := config.GetStringArray("CORS_ALLOWED_ORIGINS", []string{config.GetString("FRONTEND_URL", "http://localhost:8080")})
 	r.Use(cors.Handler(cors.Options{
-		AllowedOrigins:   []string{env.GetString("CORS_ALLOWED_ORIGIN", "http://localhost:3000")},
+		AllowedOrigins:   allowedOrigins,
 		AllowedMethods:   []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"},
 		AllowedHeaders:   []string{"Accept", "Authorization", "Content-Type", "X-CSRF-Token"},
 		ExposedHeaders:   []string{"Link"},
@@ -44,6 +56,8 @@ func (app *application) mount() http.Handler {
 	queries := repo.New(app.db)
 	userService := users.NewUserService(users.NewUserRepository(queries))
 	userHandler := users.NewUserHandler(userService, app.validate, app.logger)
+	authService := auth.NewAuthService(auth.NewAuthRepository(queries), jwtAuth)
+	authHander := auth.NewAuthHandler(authService, app.validate, app.logger)
 	r.Route("/v1", func(r chi.Router) {
 		r.Get("/health", func(w http.ResponseWriter, r *http.Request) {
 			w.Write([]byte("all good"))
@@ -51,36 +65,26 @@ func (app *application) mount() http.Handler {
 		r.Get("/swagger/*", httpSwagger.Handler(httpSwagger.URL("doc.json")))
 		r.Get("/users", userHandler.GetUsers)
 		r.Post("/users", userHandler.CreateUser)
+		r.Post("/sign-up", authHander.SignUpUser)
 	})
-	return r
+	app.mux = r
 }
 
-func (app *application) run(h http.Handler) error {
+func (app *application) run(cfg *config.AppConfig) error {
 
-	docs.SwaggerInfo.Version = version
-	docs.SwaggerInfo.Host = app.config.apiURL
+	docs.SwaggerInfo.Version = cfg.ApiVersion
+	docs.SwaggerInfo.Host = cfg.ApiURL
 	docs.SwaggerInfo.BasePath = "/v1"
 
 	srv := http.Server{
-		Addr:         app.config.addr,
-		Handler:      h,
+		Addr:         cfg.Addr,
+		Handler:      app.mux,
 		WriteTimeout: time.Second * 30,
 		ReadTimeout:  time.Second * 10,
 		IdleTimeout:  time.Minute,
 	}
 
-	app.logger.Infow("Server is listening", "addr", app.config.addr)
+	app.logger.Infow("Server is listening", "addr", cfg.Addr)
 
 	return srv.ListenAndServe()
-}
-
-type config struct {
-	addr   string
-	env    string
-	db     dbConfig
-	apiURL string
-}
-
-type dbConfig struct {
-	dsn string
 }
