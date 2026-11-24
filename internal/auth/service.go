@@ -3,6 +3,7 @@ package auth
 import (
 	"context"
 	"net/http"
+	"strings"
 	"time"
 
 	repo "github.com/Fuwad13/snip/internal/db/postgresql/sqlc"
@@ -21,7 +22,7 @@ func NewAuthService(repo *authRepository, jwtAuth *JWTAuthenticator) *AuthServic
 	return &AuthService{repo: repo, jwtAuth: jwtAuth}
 }
 
-func (s *AuthService) SignUpUser(ctx context.Context, req registerUserPayload) (repo.User, string, error) {
+func (s *AuthService) SignUpUser(ctx context.Context, req signUpUserPayload) (repo.User, string, error) {
 	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost)
 	if err != nil {
 		return repo.User{}, "", err
@@ -33,7 +34,36 @@ func (s *AuthService) SignUpUser(ctx context.Context, req registerUserPayload) (
 		PasswordHash: string(hashedPassword),
 	})
 	if err != nil {
+		if strings.Contains(err.Error(), "duplicate key") {
+			return repo.User{}, "", ErrDuplicateUser
+		}
 		return repo.User{}, "", err
+	}
+
+	claims := jwt.MapClaims{
+		"sub": user.ID.String(),
+		"aud": s.jwtAuth.aud,
+		"iss": s.jwtAuth.iss,
+		"iat": time.Now().Unix(),
+		"exp": time.Now().Add(s.jwtAuth.exp).Unix(),
+	}
+
+	token, err := s.jwtAuth.GenerateToken(claims)
+	if err != nil {
+		return repo.User{}, "", err
+	}
+
+	return user, token, nil
+}
+
+func (s *AuthService) SignInUser(ctx context.Context, req signInUserPayload) (repo.User, string, error) {
+	user, err := s.repo.getUserByEmail(ctx, req.Email)
+	if err != nil {
+		return repo.User{}, "", ErrInvalidCredentials
+	}
+
+	if err := bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(req.Password)); err != nil {
+		return repo.User{}, "", ErrInvalidCredentials
 	}
 
 	claims := jwt.MapClaims{

@@ -66,6 +66,7 @@ func (app *application) mount(jwtAuth *auth.JWTAuthenticator) {
 		r.Get("/users", userHandler.GetUsers)
 		r.Post("/users", userHandler.CreateUser)
 		r.Post("/sign-up", authHander.SignUpUser)
+		r.Post("/sign-in", authHander.SignInUser)
 	})
 	app.mux = r
 }

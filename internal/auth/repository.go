@@ -22,3 +22,7 @@ func (r *authRepository) getUserByID(ctx context.Context, id uuid.UUID) (repo.Us
 func (r *authRepository) createUser(ctx context.Context, arg repo.CreateUserParams) (repo.User, error) {
 	return r.q.CreateUser(ctx, arg)
 }
+
+func (r *authRepository) getUserByEmail(ctx context.Context, email string) (repo.User, error) {
+	return r.q.GetUserByEmail(ctx, email)
+}
