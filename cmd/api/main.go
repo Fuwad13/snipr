@@ -8,6 +8,7 @@ import (
 	"github.com/Fuwad13/snip/internal/config"
 	"github.com/Fuwad13/snip/internal/jsonx"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/joho/godotenv"
 	"go.uber.org/zap"
 )
 
@@ -31,6 +32,10 @@ func main() {
 
 	logger := zap.Must(zap.NewProduction()).Sugar()
 	defer logger.Sync()
+
+	if err := godotenv.Load(); err != nil {
+		logger.Warnf("Error Loading .env file: %s", err.Error())
+	}
 
 	appCfg := config.NewAppConfig()
 	dbCfg := config.NewDBConfig()

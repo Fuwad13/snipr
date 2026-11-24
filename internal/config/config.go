@@ -16,7 +16,6 @@ func NewAppConfig() *AppConfig {
 	env := GetString("ENV", "dev")
 	apiURL := GetString("FRONTEND_URL", "http://localhost:8080")
 	apiVersion := GetString("API_VERSION", "1.0.0")
-
 	return &AppConfig{
 		Addr:       addr,
 		Env:        env,
@@ -48,10 +47,13 @@ func NewJWTConfig() *JWTConfig {
 	if err != nil {
 		expiry = time.Hour * 24 * 2
 	}
+	secret := GetString("JWT_SECRET", "")
+	audience := GetString("JWT_AUDIENCE", "snip")
+	issuer := GetString("JWT_ISSUER", "snip")
 	return &JWTConfig{
-		Secret:   GetString("JWT_SECRET", ""),
-		Audience: GetString("JWT_AUDIENCE", "snip"),
-		Issuer:   GetString("JWT_ISSUER", "snip"),
+		Secret:   secret,
+		Audience: audience,
+		Issuer:   issuer,
 		Expiry:   expiry,
 	}
 }
