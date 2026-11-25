@@ -8,6 +8,7 @@ import (
 	"github.com/Fuwad13/snip/internal/auth"
 	"github.com/Fuwad13/snip/internal/config"
 	repo "github.com/Fuwad13/snip/internal/db/postgresql/sqlc"
+	"github.com/Fuwad13/snip/internal/httpx"
 	"github.com/Fuwad13/snip/internal/users"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
@@ -37,7 +38,7 @@ func newApplication(cfg *config.AppConfig, logger *zap.SugaredLogger, db *pgxpoo
 
 func (app *application) mount(jwtAuth *auth.JWTAuthenticator) {
 	r := chi.NewRouter()
-
+	// TODO: organize routers
 	r.Use(middleware.RequestID)
 	r.Use(middleware.ClientIPFromRemoteAddr)
 	r.Use(middleware.Logger)
@@ -63,7 +64,7 @@ func (app *application) mount(jwtAuth *auth.JWTAuthenticator) {
 			w.Write([]byte("all good"))
 		})
 		r.Get("/swagger/*", httpSwagger.Handler(httpSwagger.URL("doc.json")))
-		r.Get("/users", userHandler.GetUsers)
+		r.With(httpx.JWTAuthMiddleware(authService)).Get("/users", userHandler.GetUsers)
 		r.Post("/users", userHandler.CreateUser)
 		r.Post("/sign-up", authHander.SignUpUser)
 		r.Post("/sign-in", authHander.SignInUser)

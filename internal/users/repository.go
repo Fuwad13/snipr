@@ -14,10 +14,10 @@ func NewUserRepository(q *repo.Queries) *userRepository {
 	return &userRepository{q: q}
 }
 
-func (r *userRepository) GetUsers(ctx context.Context) ([]repo.User, error) {
-	return r.q.GetUsers(ctx)
+func (r *userRepository) ListUsers(ctx context.Context, arg repo.ListUsersParams) ([]repo.ListUsersRow, error) {
+	return r.q.ListUsers(ctx, arg)
 }
 
-func (r *userRepository) CreateUser(ctx context.Context, arg repo.CreateUserParams) (repo.User, error) {
+func (r *userRepository) CreateUser(ctx context.Context, arg repo.CreateUserParams) (repo.CreateUserRow, error) {
 	return r.q.CreateUser(ctx, arg)
 }

@@ -6,15 +6,102 @@ package repo
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 )
 
 type Querier interface {
-	CreateUser(ctx context.Context, arg CreateUserParams) (User, error)
-	GetUserByEmail(ctx context.Context, email string) (User, error)
-	GetUserByID(ctx context.Context, id uuid.UUID) (User, error)
-	GetUsers(ctx context.Context) ([]User, error)
+	CheckEmailExists(ctx context.Context, email string) (bool, error)
+	CheckShortCodeExists(ctx context.Context, shortCode string) (bool, error)
+	CheckUsernameExists(ctx context.Context, username string) (bool, error)
+	CountClicksByLinkID(ctx context.Context, linkID int64) (int64, error)
+	// Same filters as ListLinksByUserID so pagination totals match
+	CountLinksByUserID(ctx context.Context, arg CountLinksByUserIDParams) (int64, error)
+	CountUsers(ctx context.Context) (int64, error)
+	// =====================================================
+	// Writes
+	// =====================================================
+	CreateClick(ctx context.Context, arg CreateClickParams) (Click, error)
+	// Bulk insert (pgx/v5 only). Useful if you buffer clicks and flush in batches.
+	CreateClicksBatch(ctx context.Context, arg []CreateClicksBatchParams) (int64, error)
+	// =====================================================
+	// Writes
+	// =====================================================
+	// is_active is optional: pass NULL to use the column default (true)
+	CreateLink(ctx context.Context, arg CreateLinkParams) (Link, error)
+	CreateUser(ctx context.Context, arg CreateUserParams) (CreateUserRow, error)
+	DeleteClicksByLinkID(ctx context.Context, linkID int64) error
+	// Retention cleanup job
+	DeleteClicksOlderThan(ctx context.Context, clickedAt time.Time) (int64, error)
+	// Returns rows affected: 0 means not found or not owned by this user
+	DeleteLink(ctx context.Context, arg DeleteLinkParams) (int64, error)
+	// Cascades to links, which cascade to clicks
+	DeleteUser(ctx context.Context, id uuid.UUID) error
+	GetActiveLinkByShortCode(ctx context.Context, shortCode string) (Link, error)
+	GetBotClickCount(ctx context.Context, arg GetBotClickCountParams) (GetBotClickCountRow, error)
+	GetBrowserBreakdown(ctx context.Context, arg GetBrowserBreakdownParams) ([]GetBrowserBreakdownRow, error)
+	// =====================================================
+	// Reads (raw clicks)
+	// =====================================================
+	GetClickByID(ctx context.Context, id int64) (Click, error)
+	// bucket: 'hour' | 'day' | 'week' | 'month'
+	GetClicksTimeSeries(ctx context.Context, arg GetClicksTimeSeriesParams) ([]GetClicksTimeSeriesRow, error)
+	GetDeviceBreakdown(ctx context.Context, arg GetDeviceBreakdownParams) ([]GetDeviceBreakdownRow, error)
+	// =====================================================
+	// Reads (dashboard / management)
+	// =====================================================
+	// Not ownership-checked. Internal use only (workers, admin).
+	GetLinkByID(ctx context.Context, id int64) (Link, error)
+	// Ownership-checked. Use this in user-facing handlers.
+	GetLinkByIDAndUserID(ctx context.Context, arg GetLinkByIDAndUserIDParams) (Link, error)
+	// Includes inactive links
+	GetLinkByShortCode(ctx context.Context, shortCode string) (Link, error)
+	// =====================================================
+	// Analytics (all scoped by link + time range, bots excluded)
+	// =====================================================
+	GetLinkClickSummary(ctx context.Context, arg GetLinkClickSummaryParams) (GetLinkClickSummaryRow, error)
+	GetOSBreakdown(ctx context.Context, arg GetOSBreakdownParams) ([]GetOSBreakdownRow, error)
+	// =====================================================
+	// Redirect hot path
+	// =====================================================
+	// Minimal columns for the redirect endpoint. Inactive links aren't resolved.
+	GetRedirectTargetByShortCode(ctx context.Context, shortCode string) (GetRedirectTargetByShortCodeRow, error)
+	GetTopCities(ctx context.Context, arg GetTopCitiesParams) ([]GetTopCitiesRow, error)
+	GetTopCountries(ctx context.Context, arg GetTopCountriesParams) ([]GetTopCountriesRow, error)
+	GetTopReferrers(ctx context.Context, arg GetTopReferrersParams) ([]GetTopReferrersRow, error)
+	GetUserByEmail(ctx context.Context, email string) (GetUserByEmailRow, error)
+	GetUserByID(ctx context.Context, id uuid.UUID) (GetUserByIDRow, error)
+	GetUserByUsername(ctx context.Context, username string) (GetUserByUsernameRow, error)
+	// =====================================================
+	// User-level (dashboard) analytics
+	// =====================================================
+	GetUserClickSummary(ctx context.Context, arg GetUserClickSummaryParams) (GetUserClickSummaryRow, error)
+	GetUserClicksTimeSeries(ctx context.Context, arg GetUserClicksTimeSeriesParams) ([]GetUserClicksTimeSeriesRow, error)
+	// Includes password_hash. Use only in the auth flow.
+	GetUserForLoginByEmail(ctx context.Context, email string) (User, error)
+	// Includes password_hash. Use only in the auth flow.
+	GetUserForLoginByUsername(ctx context.Context, username string) (User, error)
+	// For "confirm current password" before changing password/email
+	GetUserPasswordHash(ctx context.Context, id uuid.UUID) (string, error)
+	GetUserTopLinks(ctx context.Context, arg GetUserTopLinksParams) ([]GetUserTopLinksRow, error)
+	// Ownership-checked, paginated raw click log
+	ListClicksByLinkID(ctx context.Context, arg ListClicksByLinkIDParams) ([]Click, error)
+	// Optional filters: pass NULL to skip.
+	//   search    -> substring match on short_code or original_url
+	//   is_active -> filter by status
+	ListLinksByUserID(ctx context.Context, arg ListLinksByUserIDParams) ([]Link, error)
+	// Dashboard list with all-time human click counts per link
+	ListLinksWithClickCountsByUserID(ctx context.Context, arg ListLinksWithClickCountsByUserIDParams) ([]ListLinksWithClickCountsByUserIDRow, error)
+	// Admin use
+	ListUsers(ctx context.Context, arg ListUsersParams) ([]ListUsersRow, error)
+	// Ownership-checked toggle
+	SetLinkActiveStatus(ctx context.Context, arg SetLinkActiveStatusParams) (Link, error)
+	// Updates destination URL or active status, ensuring the user owns the link
+	UpdateLink(ctx context.Context, arg UpdateLinkParams) (Link, error)
+	// Partial update of profile fields
+	UpdateUser(ctx context.Context, arg UpdateUserParams) (UpdateUserRow, error)
+	UpdateUserPassword(ctx context.Context, arg UpdateUserPasswordParams) error
 }
 
 var _ Querier = (*Queries)(nil)

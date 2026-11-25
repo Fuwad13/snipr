@@ -40,12 +40,17 @@ func JSONResponse(w http.ResponseWriter, status int, data any) error {
 	return Write(w, status, &envelope{Data: data})
 }
 
-func WriteError(w http.ResponseWriter, status int, message string) error {
-	type envelope struct {
-		Error string `json:"error"`
-	}
+type ErrorResponse struct {
+	Error string `json:"error"`
+}
 
-	return Write(w, status, &envelope{Error: message})
+type ValidationErrorResponse struct {
+	Error  string            `json:"error"`
+	Fields map[string]string `json:"fields"`
+}
+
+func WriteError(w http.ResponseWriter, status int, message string) error {
+	return Write(w, status, &ErrorResponse{Error: message})
 }
 
 func WriteValidationErrors(w http.ResponseWriter, err error) error {
@@ -59,12 +64,7 @@ func WriteValidationErrors(w http.ResponseWriter, err error) error {
 		fieldErrors[e.Field()] = formatValidationError(e)
 	}
 
-	type envelope struct {
-		Error  string            `json:"error"`
-		Fields map[string]string `json:"fields"`
-	}
-
-	return Write(w, http.StatusUnprocessableEntity, &envelope{
+	return Write(w, http.StatusUnprocessableEntity, &ValidationErrorResponse{
 		Error:  "validation failed",
 		Fields: fieldErrors,
 	})

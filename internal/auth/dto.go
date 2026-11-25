@@ -25,7 +25,7 @@ type signUpUserResponse struct {
 	Token    string `json:"token"`
 }
 
-func toSignUpUserResponse(u repo.User, token string) signUpUserResponse {
+func toSignUpUserResponse(u repo.CreateUserRow, token string) signUpUserResponse {
 	return signUpUserResponse{
 		ID:       u.ID.String(),
 		Username: u.Username,

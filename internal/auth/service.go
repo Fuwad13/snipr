@@ -22,10 +22,10 @@ func NewAuthService(repo *authRepository, jwtAuth *JWTAuthenticator) *AuthServic
 	return &AuthService{repo: repo, jwtAuth: jwtAuth}
 }
 
-func (s *AuthService) SignUpUser(ctx context.Context, req signUpUserPayload) (repo.User, string, error) {
+func (s *AuthService) SignUpUser(ctx context.Context, req signUpUserPayload) (repo.CreateUserRow, string, error) {
 	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost)
 	if err != nil {
-		return repo.User{}, "", err
+		return repo.CreateUserRow{}, "", err
 	}
 
 	user, err := s.repo.createUser(ctx, repo.CreateUserParams{
@@ -35,9 +35,9 @@ func (s *AuthService) SignUpUser(ctx context.Context, req signUpUserPayload) (re
 	})
 	if err != nil {
 		if strings.Contains(err.Error(), "duplicate key") {
-			return repo.User{}, "", ErrDuplicateUser
+			return repo.CreateUserRow{}, "", ErrDuplicateUser
 		}
-		return repo.User{}, "", err
+		return repo.CreateUserRow{}, "", err
 	}
 
 	claims := jwt.MapClaims{
@@ -50,14 +50,14 @@ func (s *AuthService) SignUpUser(ctx context.Context, req signUpUserPayload) (re
 
 	token, err := s.jwtAuth.GenerateToken(claims)
 	if err != nil {
-		return repo.User{}, "", err
+		return repo.CreateUserRow{}, "", err
 	}
 
 	return user, token, nil
 }
 
 func (s *AuthService) SignInUser(ctx context.Context, req signInUserPayload) (repo.User, string, error) {
-	user, err := s.repo.getUserByEmail(ctx, req.Email)
+	user, err := s.repo.getUserForLoginByEmail(ctx, req.Email)
 	if err != nil {
 		return repo.User{}, "", ErrInvalidCredentials
 	}
@@ -82,8 +82,8 @@ func (s *AuthService) SignInUser(ctx context.Context, req signInUserPayload) (re
 	return user, token, nil
 }
 
-func (s *AuthService) GetUserByID(ctx context.Context, id uuid.UUID) (repo.User, error) {
-	return s.repo.q.GetUserByID(ctx, id)
+func (s *AuthService) GetUserByID(ctx context.Context, id uuid.UUID) (repo.GetUserByIDRow, error) {
+	return s.repo.getUserByID(ctx, id)
 }
 
 func (s *AuthService) AuthenticateToken(ctx context.Context, token string, w http.ResponseWriter) (AuthenticatedUser, error) {

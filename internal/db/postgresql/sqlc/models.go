@@ -5,10 +5,85 @@
 package repo
 
 import (
+	"database/sql/driver"
+	"fmt"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
+
+type DeviceType string
+
+const (
+	DeviceTypeDesktop DeviceType = "desktop"
+	DeviceTypeMobile  DeviceType = "mobile"
+	DeviceTypeTablet  DeviceType = "tablet"
+	DeviceTypeBot     DeviceType = "bot"
+	DeviceTypeUnknown DeviceType = "unknown"
+)
+
+func (e *DeviceType) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = DeviceType(s)
+	case string:
+		*e = DeviceType(s)
+	default:
+		return fmt.Errorf("unsupported scan type for DeviceType: %T", src)
+	}
+	return nil
+}
+
+type NullDeviceType struct {
+	DeviceType DeviceType `json:"device_type"`
+	Valid      bool       `json:"valid"` // Valid is true if DeviceType is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullDeviceType) Scan(value interface{}) error {
+	if value == nil {
+		ns.DeviceType, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.DeviceType.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullDeviceType) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.DeviceType), nil
+}
+
+type Click struct {
+	ID             int64       `json:"id"`
+	LinkID         int64       `json:"link_id"`
+	ClickedAt      time.Time   `json:"clicked_at"`
+	IpAddr         pgtype.Text `json:"ip_addr"`
+	UserAgent      pgtype.Text `json:"user_agent"`
+	Referrer       pgtype.Text `json:"referrer"`
+	ReferrerDomain pgtype.Text `json:"referrer_domain"`
+	CountryCode    pgtype.Text `json:"country_code"`
+	Region         pgtype.Text `json:"region"`
+	City           pgtype.Text `json:"city"`
+	Device         DeviceType  `json:"device"`
+	Browser        pgtype.Text `json:"browser"`
+	Os             pgtype.Text `json:"os"`
+	IsBot          bool        `json:"is_bot"`
+}
+
+type Link struct {
+	ID          int64      `json:"id"`
+	ShortCode   string     `json:"short_code"`
+	OriginalUrl string     `json:"original_url"`
+	UserID      *uuid.UUID `json:"user_id"`
+	IsActive    bool       `json:"is_active"`
+	CreatedAt   time.Time  `json:"created_at"`
+	UpdatedAt   time.Time  `json:"updated_at"`
+}
 
 type User struct {
 	ID           uuid.UUID `json:"id"`
@@ -16,4 +91,5 @@ type User struct {
 	Email        string    `json:"email"`
 	PasswordHash string    `json:"password_hash"`
 	CreatedAt    time.Time `json:"created_at"`
+	UpdatedAt    time.Time `json:"updated_at"`
 }
