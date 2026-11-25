@@ -287,6 +287,71 @@ func (q *Queries) GetClickByID(ctx context.Context, id int64) (Click, error) {
 	return i, err
 }
 
+const getClicksByLinkID = `-- name: GetClicksByLinkID :many
+SELECT
+    c.id, c.link_id, c.clicked_at, c.ip_addr, c.user_agent, c.referrer, c.referrer_domain, c.country_code, c.region, c.city, c.device, c.browser, c.os, c.is_bot
+FROM
+    click c
+    JOIN link l ON l.id = c.link_id
+WHERE
+    c.link_id = $1
+    AND l.user_id = $2
+ORDER BY
+    c.clicked_at DESC
+LIMIT
+    $3
+OFFSET
+    $4
+`
+
+type GetClicksByLinkIDParams struct {
+	LinkID int64      `json:"link_id"`
+	UserID *uuid.UUID `json:"user_id"`
+	Limit  int32      `json:"limit"`
+	Offset int32      `json:"offset"`
+}
+
+// Ownership-checked, paginated raw click log
+func (q *Queries) GetClicksByLinkID(ctx context.Context, arg GetClicksByLinkIDParams) ([]Click, error) {
+	rows, err := q.db.Query(ctx, getClicksByLinkID,
+		arg.LinkID,
+		arg.UserID,
+		arg.Limit,
+		arg.Offset,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Click
+	for rows.Next() {
+		var i Click
+		if err := rows.Scan(
+			&i.ID,
+			&i.LinkID,
+			&i.ClickedAt,
+			&i.IpAddr,
+			&i.UserAgent,
+			&i.Referrer,
+			&i.ReferrerDomain,
+			&i.CountryCode,
+			&i.Region,
+			&i.City,
+			&i.Device,
+			&i.Browser,
+			&i.Os,
+			&i.IsBot,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getClicksTimeSeries = `-- name: GetClicksTimeSeries :many
 SELECT
     date_trunc($3::text, c.clicked_at)::timestamptz AS bucket,
@@ -844,71 +909,6 @@ func (q *Queries) GetUserTopLinks(ctx context.Context, arg GetUserTopLinksParams
 			&i.ShortCode,
 			&i.OriginalUrl,
 			&i.Clicks,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listClicksByLinkID = `-- name: ListClicksByLinkID :many
-SELECT
-    c.id, c.link_id, c.clicked_at, c.ip_addr, c.user_agent, c.referrer, c.referrer_domain, c.country_code, c.region, c.city, c.device, c.browser, c.os, c.is_bot
-FROM
-    click c
-    JOIN link l ON l.id = c.link_id
-WHERE
-    c.link_id = $1
-    AND l.user_id = $2
-ORDER BY
-    c.clicked_at DESC
-LIMIT
-    $3
-OFFSET
-    $4
-`
-
-type ListClicksByLinkIDParams struct {
-	LinkID int64      `json:"link_id"`
-	UserID *uuid.UUID `json:"user_id"`
-	Limit  int32      `json:"limit"`
-	Offset int32      `json:"offset"`
-}
-
-// Ownership-checked, paginated raw click log
-func (q *Queries) ListClicksByLinkID(ctx context.Context, arg ListClicksByLinkIDParams) ([]Click, error) {
-	rows, err := q.db.Query(ctx, listClicksByLinkID,
-		arg.LinkID,
-		arg.UserID,
-		arg.Limit,
-		arg.Offset,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []Click
-	for rows.Next() {
-		var i Click
-		if err := rows.Scan(
-			&i.ID,
-			&i.LinkID,
-			&i.ClickedAt,
-			&i.IpAddr,
-			&i.UserAgent,
-			&i.Referrer,
-			&i.ReferrerDomain,
-			&i.CountryCode,
-			&i.Region,
-			&i.City,
-			&i.Device,
-			&i.Browser,
-			&i.Os,
-			&i.IsBot,
 		); err != nil {
 			return nil, err
 		}

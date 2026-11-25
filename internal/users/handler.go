@@ -33,16 +33,17 @@ const (
 
 // GetUsers godoc
 //
-//	@Summary		List users
+//	@Summary		Get users
 //	@Description	Get a paginated list of users
 //	@Tags			users
 //	@Accept			json
 //	@Produce		json
-//	@Param			limit	query		int	false	"Maximum number of users to return (default 20, max 100)"
-//	@Param			offset	query		int	false	"Number of users to skip (default 0)"
-//	@Success		200		{array}		UserResponse
-//	@Failure		400		{object}	jsonx.ErrorResponse
-//	@Failure		500		{object}	jsonx.ErrorResponse
+//	@Param			limit	query	int	false	"Maximum number of users to return (default 20, max 100)"
+//	@Param			offset	query	int	false	"Number of users to skip (default 0)"
+//	@Security		BearerAuth
+//	@Success		200	{array}		UserResponse
+//	@Failure		400	{object}	jsonx.ErrorResponse
+//	@Failure		500	{object}	jsonx.ErrorResponse
 //	@Router			/users [get]
 func (h *UserHandler) GetUsers(w http.ResponseWriter, r *http.Request) {
 	limit := defaultUsersLimit
@@ -92,7 +93,7 @@ func (h *UserHandler) GetUsers(w http.ResponseWriter, r *http.Request) {
 //	@Failure		409		{object}	jsonx.ErrorResponse
 //	@Failure		422		{object}	jsonx.ValidationErrorResponse
 //	@Failure		500		{object}	jsonx.ErrorResponse
-//	@Router			/users [post]
+//	@!Router		/users [post]
 func (h *UserHandler) CreateUser(w http.ResponseWriter, r *http.Request) {
 	var req createUserPayload
 	if !jsonx.ReadAndValidate(w, r, h.validate, &req) {

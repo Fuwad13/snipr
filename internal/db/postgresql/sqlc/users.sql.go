@@ -296,7 +296,7 @@ func (q *Queries) GetUserPasswordHash(ctx context.Context, id uuid.UUID) (string
 	return password_hash, err
 }
 
-const listUsers = `-- name: ListUsers :many
+const getUsers = `-- name: GetUsers :many
 SELECT
   id,
   username,
@@ -313,12 +313,12 @@ OFFSET
   $2
 `
 
-type ListUsersParams struct {
+type GetUsersParams struct {
 	Limit  int32 `json:"limit"`
 	Offset int32 `json:"offset"`
 }
 
-type ListUsersRow struct {
+type GetUsersRow struct {
 	ID        uuid.UUID `json:"id"`
 	Username  string    `json:"username"`
 	Email     string    `json:"email"`
@@ -327,15 +327,15 @@ type ListUsersRow struct {
 }
 
 // Admin use
-func (q *Queries) ListUsers(ctx context.Context, arg ListUsersParams) ([]ListUsersRow, error) {
-	rows, err := q.db.Query(ctx, listUsers, arg.Limit, arg.Offset)
+func (q *Queries) GetUsers(ctx context.Context, arg GetUsersParams) ([]GetUsersRow, error) {
+	rows, err := q.db.Query(ctx, getUsers, arg.Limit, arg.Offset)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []ListUsersRow
+	var items []GetUsersRow
 	for rows.Next() {
-		var i ListUsersRow
+		var i GetUsersRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.Username,

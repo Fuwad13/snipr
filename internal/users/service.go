@@ -14,8 +14,8 @@ func NewUserService(repo *userRepository) *userService {
 	return &userService{repo: repo}
 }
 
-func (s *userService) GetUsers(ctx context.Context, limit, offset int32) ([]repo.ListUsersRow, error) {
-	return s.repo.ListUsers(ctx, repo.ListUsersParams{
+func (s *userService) GetUsers(ctx context.Context, limit, offset int32) ([]repo.GetUsersRow, error) {
+	return s.repo.GetUsers(ctx, repo.GetUsersParams{
 		Limit:  limit,
 		Offset: offset,
 	})

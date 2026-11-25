@@ -81,7 +81,7 @@ WHERE
 LIMIT
     1;
 
--- name: ListClicksByLinkID :many
+-- name: GetClicksByLinkID :many
 -- Ownership-checked, paginated raw click log
 SELECT
     c.*

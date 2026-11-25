@@ -16,7 +16,7 @@ type Querier interface {
 	CheckShortCodeExists(ctx context.Context, shortCode string) (bool, error)
 	CheckUsernameExists(ctx context.Context, username string) (bool, error)
 	CountClicksByLinkID(ctx context.Context, linkID int64) (int64, error)
-	// Same filters as ListLinksByUserID so pagination totals match
+	// Same filters as GetLinksByUserID so pagination totals match
 	CountLinksByUserID(ctx context.Context, arg CountLinksByUserIDParams) (int64, error)
 	CountUsers(ctx context.Context) (int64, error)
 	// =====================================================
@@ -28,7 +28,7 @@ type Querier interface {
 	// =====================================================
 	// Writes
 	// =====================================================
-	// is_active is optional: pass NULL to use the column default (true)
+	// user_id is optional: pass NULL for anonymous link creation
 	CreateLink(ctx context.Context, arg CreateLinkParams) (Link, error)
 	CreateUser(ctx context.Context, arg CreateUserParams) (CreateUserRow, error)
 	DeleteClicksByLinkID(ctx context.Context, linkID int64) error
@@ -45,6 +45,8 @@ type Querier interface {
 	// Reads (raw clicks)
 	// =====================================================
 	GetClickByID(ctx context.Context, id int64) (Click, error)
+	// Ownership-checked, paginated raw click log
+	GetClicksByLinkID(ctx context.Context, arg GetClicksByLinkIDParams) ([]Click, error)
 	// bucket: 'hour' | 'day' | 'week' | 'month'
 	GetClicksTimeSeries(ctx context.Context, arg GetClicksTimeSeriesParams) ([]GetClicksTimeSeriesRow, error)
 	GetDeviceBreakdown(ctx context.Context, arg GetDeviceBreakdownParams) ([]GetDeviceBreakdownRow, error)
@@ -61,6 +63,12 @@ type Querier interface {
 	// Analytics (all scoped by link + time range, bots excluded)
 	// =====================================================
 	GetLinkClickSummary(ctx context.Context, arg GetLinkClickSummaryParams) (GetLinkClickSummaryRow, error)
+	// Optional filters: pass NULL to skip.
+	//   search    -> substring match on short_code or original_url
+	//   is_active -> filter by status
+	GetLinksByUserID(ctx context.Context, arg GetLinksByUserIDParams) ([]Link, error)
+	// Dashboard list with all-time human click counts per link
+	GetLinksWithClickCountsByUserID(ctx context.Context, arg GetLinksWithClickCountsByUserIDParams) ([]GetLinksWithClickCountsByUserIDRow, error)
 	GetOSBreakdown(ctx context.Context, arg GetOSBreakdownParams) ([]GetOSBreakdownRow, error)
 	// =====================================================
 	// Redirect hot path
@@ -85,16 +93,8 @@ type Querier interface {
 	// For "confirm current password" before changing password/email
 	GetUserPasswordHash(ctx context.Context, id uuid.UUID) (string, error)
 	GetUserTopLinks(ctx context.Context, arg GetUserTopLinksParams) ([]GetUserTopLinksRow, error)
-	// Ownership-checked, paginated raw click log
-	ListClicksByLinkID(ctx context.Context, arg ListClicksByLinkIDParams) ([]Click, error)
-	// Optional filters: pass NULL to skip.
-	//   search    -> substring match on short_code or original_url
-	//   is_active -> filter by status
-	ListLinksByUserID(ctx context.Context, arg ListLinksByUserIDParams) ([]Link, error)
-	// Dashboard list with all-time human click counts per link
-	ListLinksWithClickCountsByUserID(ctx context.Context, arg ListLinksWithClickCountsByUserIDParams) ([]ListLinksWithClickCountsByUserIDRow, error)
 	// Admin use
-	ListUsers(ctx context.Context, arg ListUsersParams) ([]ListUsersRow, error)
+	GetUsers(ctx context.Context, arg GetUsersParams) ([]GetUsersRow, error)
 	// Ownership-checked toggle
 	SetLinkActiveStatus(ctx context.Context, arg SetLinkActiveStatusParams) (Link, error)
 	// Updates destination URL or active status, ensuring the user owns the link

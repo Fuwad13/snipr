@@ -2,15 +2,14 @@
 -- Writes
 -- =====================================================
 -- name: CreateLink :one
--- is_active is optional: pass NULL to use the column default (true)
+-- user_id is optional: pass NULL for anonymous link creation
 INSERT INTO
-    link (short_code, original_url, user_id, is_active)
+    link (short_code, original_url, user_id)
 VALUES
     (
         $1,
         $2,
-        $3,
-        COALESCE(sqlc.narg ('is_active'), true)
+        sqlc.narg ('user_id')
     )
 RETURNING
     *;
@@ -122,7 +121,7 @@ WHERE
 LIMIT
     1;
 
--- name: ListLinksByUserID :many
+-- name: GetLinksByUserID :many
 -- Optional filters: pass NULL to skip.
 --   search    -> substring match on short_code or original_url
 --   is_active -> filter by status
@@ -149,7 +148,7 @@ OFFSET
     sqlc.arg ('row_offset');
 
 -- name: CountLinksByUserID :one
--- Same filters as ListLinksByUserID so pagination totals match
+-- Same filters as GetLinksByUserID so pagination totals match
 SELECT
     count(*)
 FROM
@@ -166,7 +165,7 @@ WHERE
         OR original_url ILIKE '%' || sqlc.narg ('search')::text || '%'
     );
 
--- name: ListLinksWithClickCountsByUserID :many
+-- name: GetLinksWithClickCountsByUserID :many
 -- Dashboard list with all-time human click counts per link
 SELECT
     l.*,

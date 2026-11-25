@@ -95,13 +95,13 @@ func (s *AuthService) AuthenticateToken(ctx context.Context, token string, w htt
 
 	claims, ok := jwtToken.Claims.(jwt.MapClaims)
 	if !ok {
-		jsonx.WriteError(w, http.StatusUnauthorized, "Unauthorized: invalid token claims")
+		_ = jsonx.WriteError(w, http.StatusUnauthorized, "Unauthorized: invalid token claims")
 		return AuthenticatedUser{}, err
 	}
 
 	subStr, ok := claims["sub"].(string)
 	if !ok {
-		jsonx.WriteError(w, http.StatusUnauthorized, "Unauthorized: invalid user ID")
+		_ = jsonx.WriteError(w, http.StatusUnauthorized, "Unauthorized: invalid user ID")
 		return AuthenticatedUser{}, err
 	}
 

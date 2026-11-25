@@ -56,7 +56,7 @@ type CountLinksByUserIDParams struct {
 	Search   pgtype.Text `json:"search"`
 }
 
-// Same filters as ListLinksByUserID so pagination totals match
+// Same filters as GetLinksByUserID so pagination totals match
 func (q *Queries) CountLinksByUserID(ctx context.Context, arg CountLinksByUserIDParams) (int64, error) {
 	row := q.db.QueryRow(ctx, countLinksByUserID, arg.UserID, arg.IsActive, arg.Search)
 	var count int64
@@ -66,36 +66,29 @@ func (q *Queries) CountLinksByUserID(ctx context.Context, arg CountLinksByUserID
 
 const createLink = `-- name: CreateLink :one
 INSERT INTO
-    link (short_code, original_url, user_id, is_active)
+    link (short_code, original_url, user_id)
 VALUES
     (
         $1,
         $2,
-        $3,
-        COALESCE($4, true)
+        $3
     )
 RETURNING
     id, short_code, original_url, user_id, is_active, created_at, updated_at
 `
 
 type CreateLinkParams struct {
-	ShortCode   string      `json:"short_code"`
-	OriginalUrl string      `json:"original_url"`
-	UserID      *uuid.UUID  `json:"user_id"`
-	IsActive    interface{} `json:"is_active"`
+	ShortCode   string     `json:"short_code"`
+	OriginalUrl string     `json:"original_url"`
+	UserID      *uuid.UUID `json:"user_id"`
 }
 
 // =====================================================
 // Writes
 // =====================================================
-// is_active is optional: pass NULL to use the column default (true)
+// user_id is optional: pass NULL for anonymous link creation
 func (q *Queries) CreateLink(ctx context.Context, arg CreateLinkParams) (Link, error) {
-	row := q.db.QueryRow(ctx, createLink,
-		arg.ShortCode,
-		arg.OriginalUrl,
-		arg.UserID,
-		arg.IsActive,
-	)
+	row := q.db.QueryRow(ctx, createLink, arg.ShortCode, arg.OriginalUrl, arg.UserID)
 	var i Link
 	err := row.Scan(
 		&i.ID,
@@ -247,36 +240,7 @@ func (q *Queries) GetLinkByShortCode(ctx context.Context, shortCode string) (Lin
 	return i, err
 }
 
-const getRedirectTargetByShortCode = `-- name: GetRedirectTargetByShortCode :one
-SELECT
-    id,
-    original_url
-FROM
-    link
-WHERE
-    short_code = $1
-    AND is_active = true
-LIMIT
-    1
-`
-
-type GetRedirectTargetByShortCodeRow struct {
-	ID          int64  `json:"id"`
-	OriginalUrl string `json:"original_url"`
-}
-
-// =====================================================
-// Redirect hot path
-// =====================================================
-// Minimal columns for the redirect endpoint. Inactive links aren't resolved.
-func (q *Queries) GetRedirectTargetByShortCode(ctx context.Context, shortCode string) (GetRedirectTargetByShortCodeRow, error) {
-	row := q.db.QueryRow(ctx, getRedirectTargetByShortCode, shortCode)
-	var i GetRedirectTargetByShortCodeRow
-	err := row.Scan(&i.ID, &i.OriginalUrl)
-	return i, err
-}
-
-const listLinksByUserID = `-- name: ListLinksByUserID :many
+const getLinksByUserID = `-- name: GetLinksByUserID :many
 SELECT
     id, short_code, original_url, user_id, is_active, created_at, updated_at
 FROM
@@ -300,7 +264,7 @@ OFFSET
     $4
 `
 
-type ListLinksByUserIDParams struct {
+type GetLinksByUserIDParams struct {
 	UserID    *uuid.UUID  `json:"user_id"`
 	IsActive  pgtype.Bool `json:"is_active"`
 	Search    pgtype.Text `json:"search"`
@@ -312,8 +276,8 @@ type ListLinksByUserIDParams struct {
 //
 //	search    -> substring match on short_code or original_url
 //	is_active -> filter by status
-func (q *Queries) ListLinksByUserID(ctx context.Context, arg ListLinksByUserIDParams) ([]Link, error) {
-	rows, err := q.db.Query(ctx, listLinksByUserID,
+func (q *Queries) GetLinksByUserID(ctx context.Context, arg GetLinksByUserIDParams) ([]Link, error) {
+	rows, err := q.db.Query(ctx, getLinksByUserID,
 		arg.UserID,
 		arg.IsActive,
 		arg.Search,
@@ -346,7 +310,7 @@ func (q *Queries) ListLinksByUserID(ctx context.Context, arg ListLinksByUserIDPa
 	return items, nil
 }
 
-const listLinksWithClickCountsByUserID = `-- name: ListLinksWithClickCountsByUserID :many
+const getLinksWithClickCountsByUserID = `-- name: GetLinksWithClickCountsByUserID :many
 SELECT
     l.id, l.short_code, l.original_url, l.user_id, l.is_active, l.created_at, l.updated_at,
     (
@@ -370,13 +334,13 @@ OFFSET
     $2
 `
 
-type ListLinksWithClickCountsByUserIDParams struct {
+type GetLinksWithClickCountsByUserIDParams struct {
 	UserID    *uuid.UUID `json:"user_id"`
 	RowOffset int32      `json:"row_offset"`
 	RowLimit  int32      `json:"row_limit"`
 }
 
-type ListLinksWithClickCountsByUserIDRow struct {
+type GetLinksWithClickCountsByUserIDRow struct {
 	ID          int64      `json:"id"`
 	ShortCode   string     `json:"short_code"`
 	OriginalUrl string     `json:"original_url"`
@@ -388,15 +352,15 @@ type ListLinksWithClickCountsByUserIDRow struct {
 }
 
 // Dashboard list with all-time human click counts per link
-func (q *Queries) ListLinksWithClickCountsByUserID(ctx context.Context, arg ListLinksWithClickCountsByUserIDParams) ([]ListLinksWithClickCountsByUserIDRow, error) {
-	rows, err := q.db.Query(ctx, listLinksWithClickCountsByUserID, arg.UserID, arg.RowOffset, arg.RowLimit)
+func (q *Queries) GetLinksWithClickCountsByUserID(ctx context.Context, arg GetLinksWithClickCountsByUserIDParams) ([]GetLinksWithClickCountsByUserIDRow, error) {
+	rows, err := q.db.Query(ctx, getLinksWithClickCountsByUserID, arg.UserID, arg.RowOffset, arg.RowLimit)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []ListLinksWithClickCountsByUserIDRow
+	var items []GetLinksWithClickCountsByUserIDRow
 	for rows.Next() {
-		var i ListLinksWithClickCountsByUserIDRow
+		var i GetLinksWithClickCountsByUserIDRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.ShortCode,
@@ -415,6 +379,35 @@ func (q *Queries) ListLinksWithClickCountsByUserID(ctx context.Context, arg List
 		return nil, err
 	}
 	return items, nil
+}
+
+const getRedirectTargetByShortCode = `-- name: GetRedirectTargetByShortCode :one
+SELECT
+    id,
+    original_url
+FROM
+    link
+WHERE
+    short_code = $1
+    AND is_active = true
+LIMIT
+    1
+`
+
+type GetRedirectTargetByShortCodeRow struct {
+	ID          int64  `json:"id"`
+	OriginalUrl string `json:"original_url"`
+}
+
+// =====================================================
+// Redirect hot path
+// =====================================================
+// Minimal columns for the redirect endpoint. Inactive links aren't resolved.
+func (q *Queries) GetRedirectTargetByShortCode(ctx context.Context, shortCode string) (GetRedirectTargetByShortCodeRow, error) {
+	row := q.db.QueryRow(ctx, getRedirectTargetByShortCode, shortCode)
+	var i GetRedirectTargetByShortCodeRow
+	err := row.Scan(&i.ID, &i.OriginalUrl)
+	return i, err
 }
 
 const setLinkActiveStatus = `-- name: SetLinkActiveStatus :one

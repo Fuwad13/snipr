@@ -14,7 +14,7 @@ type AppConfig struct {
 func NewAppConfig() *AppConfig {
 	addr := GetString("ADDR", ":8080")
 	env := GetString("ENV", "dev")
-	apiURL := GetString("FRONTEND_URL", "http://localhost:8080")
+	apiURL := GetString("EXTERNAL_URL", "localhost:8080")
 	apiVersion := GetString("API_VERSION", "1.0.0")
 	return &AppConfig{
 		Addr:       addr,

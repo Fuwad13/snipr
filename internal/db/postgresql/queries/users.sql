@@ -137,7 +137,7 @@ SELECT
       email = $1
   );
 
--- name: ListUsers :many
+-- name: GetUsers :many
 -- Admin use
 SELECT
   id,

@@ -31,7 +31,7 @@ func toUserResponse(u repo.CreateUserRow) UserResponse {
 	}
 }
 
-func toUserResponses(users []repo.ListUsersRow) []UserResponse {
+func toUserResponses(users []repo.GetUsersRow) []UserResponse {
 	res := make([]UserResponse, len(users))
 	for i, u := range users {
 		res[i] = UserResponse{

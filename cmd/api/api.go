@@ -9,6 +9,7 @@ import (
 	"github.com/Fuwad13/snip/internal/config"
 	repo "github.com/Fuwad13/snip/internal/db/postgresql/sqlc"
 	"github.com/Fuwad13/snip/internal/httpx"
+	"github.com/Fuwad13/snip/internal/links"
 	"github.com/Fuwad13/snip/internal/users"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
@@ -46,7 +47,7 @@ func (app *application) mount(jwtAuth *auth.JWTAuthenticator) {
 	allowedOrigins := config.GetStringArray("CORS_ALLOWED_ORIGINS", []string{config.GetString("FRONTEND_URL", "http://localhost:8080")})
 	r.Use(cors.Handler(cors.Options{
 		AllowedOrigins:   allowedOrigins,
-		AllowedMethods:   []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"},
+		AllowedMethods:   []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
 		AllowedHeaders:   []string{"Accept", "Authorization", "Content-Type", "X-CSRF-Token"},
 		ExposedHeaders:   []string{"Link"},
 		AllowCredentials: false,
@@ -59,15 +60,32 @@ func (app *application) mount(jwtAuth *auth.JWTAuthenticator) {
 	userHandler := users.NewUserHandler(userService, app.validate, app.logger)
 	authService := auth.NewAuthService(auth.NewAuthRepository(queries), jwtAuth)
 	authHander := auth.NewAuthHandler(authService, app.validate, app.logger)
+	linkService := links.NewLinkService(links.NewLinkRepository(queries))
+	linkHandler := links.NewLinkHandler(linkService, app.validate, app.logger)
+
+	r.Get("/{shortCode}", linkHandler.Redirect)
+
 	r.Route("/v1", func(r chi.Router) {
 		r.Get("/health", func(w http.ResponseWriter, r *http.Request) {
 			w.Write([]byte("all good"))
 		})
 		r.Get("/swagger/*", httpSwagger.Handler(httpSwagger.URL("doc.json")))
 		r.With(httpx.JWTAuthMiddleware(authService)).Get("/users", userHandler.GetUsers)
-		r.Post("/users", userHandler.CreateUser)
+		// r.Post("/users", userHandler.CreateUser)
 		r.Post("/sign-up", authHander.SignUpUser)
 		r.Post("/sign-in", authHander.SignInUser)
+
+		r.Route("/links", func(r chi.Router) {
+			r.With(httpx.OptionalJWTAuthMiddleware(authService)).Post("/shorten", linkHandler.ShortenLink)
+			r.Group(func(r chi.Router) {
+				r.Use(httpx.JWTAuthMiddleware(authService))
+				r.Get("/", linkHandler.GetLinks)
+				r.Get("/{id}", linkHandler.GetLink)
+				r.Patch("/{id}", linkHandler.UpdateLink)
+				r.Patch("/{id}/status", linkHandler.SetLinkStatus)
+				r.Delete("/{id}", linkHandler.DeleteLink)
+			})
+		})
 	})
 	app.mux = r
 }

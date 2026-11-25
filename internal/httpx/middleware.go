@@ -9,6 +9,15 @@ import (
 	"github.com/Fuwad13/snip/internal/jsonx"
 )
 
+type contextKey string
+
+const userContextKey contextKey = "user"
+
+func UserFromContext(ctx context.Context) (auth.AuthenticatedUser, bool) {
+	user, ok := ctx.Value(userContextKey).(auth.AuthenticatedUser)
+	return user, ok
+}
+
 func JWTAuthMiddleware(authsvc *auth.AuthService) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -18,22 +27,50 @@ func JWTAuthMiddleware(authsvc *auth.AuthService) func(http.Handler) http.Handle
 				return
 			}
 
-			parts := strings.Split(authHeader, " ")
-			if len(parts) != 2 || parts[0] != "Bearer" {
-				jsonx.WriteError(w, http.StatusUnauthorized, "Unauthorized: invalid Authorization header")
+			authenticatedUser, ok := authenticateHeader(r, w, authsvc, authHeader)
+			if !ok {
 				return
 			}
 
-			token := parts[1]
-
-			authenticatedUser, err := authsvc.AuthenticateToken(r.Context(), token, w)
-			if err != nil {
-				return
-			}
-
-			ctx := r.Context()
-			ctx = context.WithValue(r.Context(), "user", authenticatedUser)
+			ctx := context.WithValue(r.Context(), userContextKey, authenticatedUser)
 			next.ServeHTTP(w, r.WithContext(ctx))
 		})
 	}
+}
+
+// OptionalJWTAuthMiddleware authenticates the user if an Authorization header is present,
+// and proceeds without a user in context when the header is absent.
+func OptionalJWTAuthMiddleware(authsvc *auth.AuthService) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			authHeader := r.Header.Get("Authorization")
+			if authHeader == "" {
+				next.ServeHTTP(w, r)
+				return
+			}
+
+			authenticatedUser, ok := authenticateHeader(r, w, authsvc, authHeader)
+			if !ok {
+				return
+			}
+
+			ctx := context.WithValue(r.Context(), userContextKey, authenticatedUser)
+			next.ServeHTTP(w, r.WithContext(ctx))
+		})
+	}
+}
+
+func authenticateHeader(r *http.Request, w http.ResponseWriter, authsvc *auth.AuthService, authHeader string) (auth.AuthenticatedUser, bool) {
+	parts := strings.Split(authHeader, " ")
+	if len(parts) != 2 || parts[0] != "Bearer" {
+		jsonx.WriteError(w, http.StatusUnauthorized, "Unauthorized: invalid Authorization header")
+		return auth.AuthenticatedUser{}, false
+	}
+
+	authenticatedUser, err := authsvc.AuthenticateToken(r.Context(), parts[1], w)
+	if err != nil {
+		return auth.AuthenticatedUser{}, false
+	}
+
+	return authenticatedUser, true
 }

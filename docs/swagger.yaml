@@ -65,6 +65,63 @@ definitions:
           type: string
         type: object
     type: object
+  links.LinkResponse:
+    properties:
+      created_at:
+        type: string
+      id:
+        type: integer
+      is_active:
+        type: boolean
+      original_url:
+        type: string
+      short_code:
+        type: string
+      total_clicks:
+        type: integer
+      updated_at:
+        type: string
+    type: object
+  links.PaginatedLinksResponse:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/links.LinkResponse'
+        type: array
+      limit:
+        type: integer
+      offset:
+        type: integer
+      total:
+        type: integer
+    type: object
+  links.setLinkStatusPayload:
+    properties:
+      is_active:
+        type: boolean
+    required:
+    - is_active
+    type: object
+  links.shortenLinkPayload:
+    properties:
+      original_url:
+        maxLength: 2048
+        type: string
+      short_code:
+        maxLength: 50
+        minLength: 3
+        type: string
+    required:
+    - original_url
+    type: object
+  links.updateLinkPayload:
+    properties:
+      is_active:
+        type: boolean
+      original_url:
+        maxLength: 2048
+        type: string
+    type: object
   users.UserResponse:
     properties:
       created_at:
@@ -106,6 +163,260 @@ info:
     url: http://www.apache.org/licenses/LICENSE-2.0.html
   title: SNIP API
 paths:
+  /links:
+    get:
+      description: Get a paginated list of links owned by the authenticated user
+      parameters:
+      - description: Maximum number of links to return (default 20, max 100)
+        in: query
+        name: limit
+        type: integer
+      - description: Number of links to skip (default 0)
+        in: query
+        name: offset
+        type: integer
+      - description: Filter by short code or original URL
+        in: query
+        name: search
+        type: string
+      - description: Filter by active status
+        in: query
+        name: is_active
+        type: boolean
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/links.PaginatedLinksResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/jsonx.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/jsonx.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/jsonx.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: List links
+      tags:
+      - links
+  /links/{id}:
+    delete:
+      description: Delete a link owned by the authenticated user
+      parameters:
+      - description: Link ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/jsonx.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/jsonx.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/jsonx.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/jsonx.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Delete a link
+      tags:
+      - links
+    get:
+      description: Get a single link owned by the authenticated user
+      parameters:
+      - description: Link ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/links.LinkResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/jsonx.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/jsonx.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/jsonx.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/jsonx.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Get a link
+      tags:
+      - links
+    patch:
+      consumes:
+      - application/json
+      description: Update destination URL or active status of a link owned by the
+        authenticated user
+      parameters:
+      - description: Link ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Link update payload
+        in: body
+        name: payload
+        required: true
+        schema:
+          $ref: '#/definitions/links.updateLinkPayload'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/links.LinkResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/jsonx.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/jsonx.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/jsonx.ErrorResponse'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/jsonx.ValidationErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/jsonx.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Update a link
+      tags:
+      - links
+  /links/{id}/status:
+    patch:
+      consumes:
+      - application/json
+      description: Enable or disable a link owned by the authenticated user
+      parameters:
+      - description: Link ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Link status payload
+        in: body
+        name: payload
+        required: true
+        schema:
+          $ref: '#/definitions/links.setLinkStatusPayload'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/links.LinkResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/jsonx.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/jsonx.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/jsonx.ErrorResponse'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/jsonx.ValidationErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/jsonx.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Set link active status
+      tags:
+      - links
+  /links/shorten:
+    post:
+      consumes:
+      - application/json
+      description: Create a new shortened link (optionally associated with the authenticated
+        user)
+      parameters:
+      - description: Link shorten payload
+        in: body
+        name: payload
+        required: true
+        schema:
+          $ref: '#/definitions/links.shortenLinkPayload'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/links.LinkResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/jsonx.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/jsonx.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/jsonx.ErrorResponse'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/jsonx.ValidationErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/jsonx.ErrorResponse'
+      summary: Shorten a link
+      tags:
+      - links
   /sign-in:
     post:
       consumes:
@@ -213,44 +524,9 @@ paths:
           description: Internal Server Error
           schema:
             $ref: '#/definitions/jsonx.ErrorResponse'
-      summary: List users
-      tags:
-      - users
-    post:
-      consumes:
-      - application/json
-      description: Create a new user account
-      parameters:
-      - description: User creation payload
-        in: body
-        name: payload
-        required: true
-        schema:
-          $ref: '#/definitions/users.createUserPayload'
-      produces:
-      - application/json
-      responses:
-        "201":
-          description: Created
-          schema:
-            $ref: '#/definitions/users.UserResponse'
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/jsonx.ErrorResponse'
-        "409":
-          description: Conflict
-          schema:
-            $ref: '#/definitions/jsonx.ErrorResponse'
-        "422":
-          description: Unprocessable Entity
-          schema:
-            $ref: '#/definitions/jsonx.ValidationErrorResponse'
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/jsonx.ErrorResponse'
-      summary: Create a user
+      security:
+      - BearerAuth: []
+      summary: Get users
       tags:
       - users
 securityDefinitions:
