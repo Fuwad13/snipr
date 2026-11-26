@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.1](https://github.com/Fuwad13/snip/compare/v1.0.0...v1.0.1) (2026-11-26)
+
+
+### Bug Fixes
+
+* remove default uuidv7 gen from db ([cad0f1d](https://github.com/Fuwad13/snip/commit/cad0f1d5e84d3e5ac0fc046180d12a33d908bf3c))
+
 ## 1.0.0 (2026-11-26)
 
 
