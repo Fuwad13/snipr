@@ -47,7 +47,7 @@ jobs:
           file snip
           file snip | grep -q "statically linked"
 
-            - name: Configure SSH
+      - name: Configure SSH
         env:
           SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
           SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
@@ -61,40 +61,3 @@ jobs:
 
       - name: Upload binary
         env:
-          SSH_HOST: ${{ secrets.SSH_HOST }}
-          SSH_USER: ${{ secrets.SSH_USER }}
-        run: |
-          scp -o StrictHostKeyChecking=yes snip "$SSH_USER@$SSH_HOST:/opt/snip/snip.new"
-
-      - name: Swap binary, restart, verify (rollback on failure)
-        env:
-          SSH_HOST: ${{ secrets.SSH_HOST }}
-          SSH_USER: ${{ secrets.SSH_USER }}
-        run: |
-          ssh -o StrictHostKeyChecking=yes "$SSH_USER@$SSH_HOST" 'bash -s' <<'EOF'
-          set -euo pipefail
-          cd /opt/snip
-          chmod 0755 snip.new
-          if [ -f snip ]; then cp -p snip snip.prev; fi
-          mv -f snip.new snip              # atomic rename, no "text file busy"
-          sudo /usr/bin/systemctl restart snip
-
-          for i in $(seq 1 15); do
-            if curl -fsS --max-time 2 http://127.0.0.1:8080/health >/dev/null; then
-              echo "healthy after restart"
-              exit 0
-            fi
-            sleep 2
-          done
-
-          echo "health check failed, rolling back"
-          sudo /usr/bin/journalctl -u snip -n 100 --no-pager || true
-          if [ -f snip.prev ]; then
-            mv -f snip.prev snip
-            sudo /usr/bin/systemctl restart snip
-          fi
-          exit 1
-          EOF
-
-      - name: Public health check (Caddy + TLS)
-        run: curl -fsS --retry 5 --retry-delay 3 --retry-all-errors "$PUBLIC_URL/health"
