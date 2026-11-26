@@ -28,7 +28,12 @@ func (s *AuthService) SignUpUser(ctx context.Context, req signUpUserPayload) (re
 		return repo.CreateUserRow{}, "", err
 	}
 
+	id, err := uuid.NewV7()
+	if err != nil {
+		return repo.CreateUserRow{}, "", err
+	}
 	user, err := s.repo.createUser(ctx, repo.CreateUserParams{
+		ID:           id,
 		Username:     req.Username,
 		Email:        req.Email,
 		PasswordHash: string(hashedPassword),

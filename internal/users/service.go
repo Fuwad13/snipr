@@ -4,6 +4,7 @@ import (
 	"context"
 
 	repo "github.com/Fuwad13/snip/internal/db/postgresql/sqlc"
+	"github.com/google/uuid"
 )
 
 type userService struct {
@@ -22,7 +23,12 @@ func (s *userService) GetUsers(ctx context.Context, limit, offset int32) ([]repo
 }
 
 func (s *userService) CreateUser(ctx context.Context, req createUserPayload) (repo.CreateUserRow, error) {
+	id, err := uuid.NewV7()
+	if err != nil {
+		return repo.CreateUserRow{}, err
+	}
 	return s.repo.CreateUser(ctx, repo.CreateUserParams{
+		ID:           id,
 		Username:     req.Username,
 		Email:        req.Email,
 		PasswordHash: req.Password,
