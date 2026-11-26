@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.1.0](https://github.com/Fuwad13/snip/compare/v1.0.2...v1.1.0) (2026-11-26)
+
+
+### Features
+
+* add CI/CD deployement workflow ([617394d](https://github.com/Fuwad13/snip/commit/617394d766d25d168cd5f67f182b496c7c69a52b))
+
+
+### Bug Fixes
+
+* strip linebreak from ssh secret ([641d627](https://github.com/Fuwad13/snip/commit/641d627bca0de5578061eb339539a13e80fd1eea))
+
 ## [1.0.2](https://github.com/Fuwad13/snip/compare/v1.0.1...v1.0.2) (2026-11-26)
 
 
