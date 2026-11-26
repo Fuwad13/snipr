@@ -1,6 +1,6 @@
 -- +goose Up
 CREATE TABLE IF NOT EXISTS "user" (
-  id uuid PRIMARY KEY DEFAULT (uuidv7()),
+  id uuid PRIMARY KEY,
   username varchar(50) UNIQUE NOT NULL,
   full_name varchar(100) NOT NULL,
   email varchar(255) UNIQUE NOT NULL,
