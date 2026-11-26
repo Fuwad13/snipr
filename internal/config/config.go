@@ -57,3 +57,24 @@ func NewJWTConfig() *JWTConfig {
 		Expiry:   expiry,
 	}
 }
+
+type RateLimiterConfig struct {
+	RequestPerTimeFrame int
+	TimeFrame           time.Duration
+	Enabled             bool
+}
+
+func NewRateLimiterConfig() *RateLimiterConfig {
+	rqpf := GetInt("RATELIMITER_REQUESTS_PER_TIME_FRAME", 100)
+
+	timeFrame, err := time.ParseDuration(GetString("RATELIMITER_TIMEFRAME", "1m"))
+	enabled := GetBool("RATELIMITER_ENABLED", true)
+	if err != nil {
+		timeFrame = time.Minute * 1
+	}
+	return &RateLimiterConfig{
+		RequestPerTimeFrame: rqpf,
+		TimeFrame:           timeFrame,
+		Enabled:             enabled,
+	}
+}

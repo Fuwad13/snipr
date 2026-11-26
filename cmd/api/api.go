@@ -15,6 +15,7 @@ import (
 	repo "github.com/Fuwad13/snip/internal/db/postgresql/sqlc"
 	"github.com/Fuwad13/snip/internal/httpx"
 	"github.com/Fuwad13/snip/internal/links"
+	"github.com/Fuwad13/snip/internal/ratelimiter"
 	"github.com/Fuwad13/snip/internal/users"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
@@ -26,29 +27,32 @@ import (
 )
 
 type application struct {
-	mux      http.Handler
-	logger   *zap.SugaredLogger
-	db       *pgxpool.Pool
-	validate *validator.Validate
-	env      string
+	mux         http.Handler
+	logger      *zap.SugaredLogger
+	db          *pgxpool.Pool
+	validate    *validator.Validate
+	rateLimiter ratelimiter.RateLimiter
+	env         string
 }
 
-func newApplication(cfg *config.AppConfig, logger *zap.SugaredLogger, db *pgxpool.Pool, validate *validator.Validate) *application {
+func newApplication(cfg *config.AppConfig, logger *zap.SugaredLogger, db *pgxpool.Pool, validate *validator.Validate, rateLimiter ratelimiter.RateLimiter) *application {
 	return &application{
-		logger:   logger,
-		db:       db,
-		validate: validate,
-		env:      cfg.Env,
+		logger:      logger,
+		db:          db,
+		validate:    validate,
+		rateLimiter: rateLimiter,
+		env:         cfg.Env,
 	}
 }
 
-func (app *application) mount(jwtAuth *auth.JWTAuthenticator) {
+func (app *application) mount(jwtAuth *auth.JWTAuthenticator, rl ratelimiter.RateLimiter) {
 	r := chi.NewRouter()
 	// TODO: organize routers
 	r.Use(middleware.RequestID)
 	r.Use(middleware.ClientIPFromRemoteAddr)
 	r.Use(middleware.Logger)
 	r.Use(middleware.Recoverer)
+	r.Use(httpx.RateLimiterMiddleware(rl))
 	allowedOrigins := config.GetStringArray("CORS_ALLOWED_ORIGINS", []string{config.GetString("FRONTEND_URL", "http://localhost:8080")})
 	r.Use(cors.Handler(cors.Options{
 		AllowedOrigins:   allowedOrigins,

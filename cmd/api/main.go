@@ -7,6 +7,7 @@ import (
 	"github.com/Fuwad13/snip/internal/auth"
 	"github.com/Fuwad13/snip/internal/config"
 	"github.com/Fuwad13/snip/internal/jsonx"
+	"github.com/Fuwad13/snip/internal/ratelimiter"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/joho/godotenv"
 	"go.uber.org/zap"
@@ -41,6 +42,7 @@ func main() {
 	appCfg := config.NewAppConfig()
 	dbCfg := config.NewDBConfig()
 	jwtCfg := config.NewJWTConfig()
+	rlCfg := config.NewRateLimiterConfig()
 
 	poolCfg, err := pgxpool.ParseConfig(dbCfg.DSN)
 	if err != nil {
@@ -53,8 +55,6 @@ func main() {
 	poolCfg.MaxConnIdleTime = 30 * time.Minute
 	poolCfg.HealthCheckPeriod = 1 * time.Minute
 
-	jwtAuth := auth.NewJWTAuthenticator(jwtCfg.Secret, jwtCfg.Audience, jwtCfg.Issuer, jwtCfg.Expiry)
-
 	pool, err := pgxpool.NewWithConfig(ctx, poolCfg)
 	if err != nil {
 		logger.Fatalw("Unable to create database connection pool", "error", err)
@@ -64,16 +64,23 @@ func main() {
 	if err := pool.Ping(ctx); err != nil {
 		logger.Fatalw("Unable to ping database", "error", err)
 	}
-
 	logger.Infow("Connected to database pool.")
+
+	jwtAuth := auth.NewJWTAuthenticator(jwtCfg.Secret, jwtCfg.Audience, jwtCfg.Issuer, jwtCfg.Expiry)
+	var rateLim ratelimiter.RateLimiter
+	if rlCfg.Enabled {
+		rateLim = ratelimiter.NewFixedWindowRateLimiter(rlCfg.RequestPerTimeFrame, rlCfg.TimeFrame)
+	}
+
 	app := newApplication(
 		appCfg,
 		logger,
 		pool,
 		jsonx.NewValidator(),
+		rateLim,
 	)
 
-	app.mount(jwtAuth)
+	app.mount(jwtAuth, rateLim)
 
 	if err := app.run(appCfg); err != nil {
 		logger.Fatalw("Failed to start server", "error", err)

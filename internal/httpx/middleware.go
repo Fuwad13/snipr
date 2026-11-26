@@ -7,6 +7,8 @@ import (
 
 	"github.com/Fuwad13/snip/internal/auth"
 	"github.com/Fuwad13/snip/internal/jsonx"
+	"github.com/Fuwad13/snip/internal/ratelimiter"
+	"github.com/go-chi/chi/v5/middleware"
 )
 
 type contextKey string
@@ -73,4 +75,19 @@ func authenticateHeader(r *http.Request, w http.ResponseWriter, authsvc *auth.Au
 	}
 
 	return authenticatedUser, true
+}
+
+func RateLimiterMiddleware(rl ratelimiter.RateLimiter) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if rl != nil {
+				if allow, retryAfter := rl.Allow(middleware.GetClientIP(r.Context())); !allow {
+					w.Header().Set("Retry-After", retryAfter.String())
+					_ = jsonx.WriteError(w, http.StatusTooManyRequests, "Too many requests")
+					return
+				}
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
 }
