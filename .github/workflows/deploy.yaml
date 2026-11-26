@@ -79,7 +79,7 @@ jobs:
           sudo /usr/bin/systemctl restart snip
 
           for i in $(seq 1 15); do
-            if curl -fsS --max-time 2 http://127.0.0.1:8080/health >/dev/null; then
+            if curl -fsS --max-time 2 http://127.0.0.1:8080/v1/health >/dev/null; then
               echo "healthy after restart"
               exit 0
             fi
@@ -96,4 +96,4 @@ jobs:
           EOF
 
       - name: Public health check (Caddy + TLS)
-        run: curl -fsS --retry 5 --retry-delay 3 --retry-all-errors "$PUBLIC_URL/health"
+        run: curl -fsS --retry 5 --retry-delay 3 --retry-all-errors "$PUBLIC_URL/v1/health"
