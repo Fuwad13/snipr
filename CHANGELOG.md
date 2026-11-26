@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.2](https://github.com/Fuwad13/snip/compare/v1.0.1...v1.0.2) (2026-11-26)
+
+
+### Bug Fixes
+
+* generate uuid in app logic ([bebcd7e](https://github.com/Fuwad13/snip/commit/bebcd7eabe1ecd7e177ea3e98db2d8ef47f09dd2))
+
 ## [1.0.1](https://github.com/Fuwad13/snip/compare/v1.0.0...v1.0.1) (2026-11-26)
 
 
