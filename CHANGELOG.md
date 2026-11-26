@@ -1,0 +1,21 @@
+# Changelog
+
+## 1.0.0 (2026-11-26)
+
+
+### Features
+
+* add expvar /debug/vars endpoint ([bd24560](https://github.com/Fuwad13/snip/commit/bd245607f4c55750c51f37a35a4ac23f4ad31f72))
+* add fixed window algo ratelimiter ([d2caf89](https://github.com/Fuwad13/snip/commit/d2caf897d20824bbd641b8ae3919ab8a6d290f9e))
+* add link, click table, make migration, generate new sql queries, refactor modules ([f8febe1](https://github.com/Fuwad13/snip/commit/f8febe1bda77e83831fb4989a6324b3d60434191))
+* add release please actions workflow ([4a3abde](https://github.com/Fuwad13/snip/commit/4a3abde362ed4901bfc913e45fef986b600edd78))
+* add sign-up and sign-in ([114c47d](https://github.com/Fuwad13/snip/commit/114c47dd5b5ae4ad002c3d744c9ec27c5ccb81ea))
+* add structured logging ([2fd2e24](https://github.com/Fuwad13/snip/commit/2fd2e248738b4b26ba579072f32764dcb7f3f2e7))
+* implement links handler, service, repository, and short code generation ([f4c9d9d](https://github.com/Fuwad13/snip/commit/f4c9d9d3ae0a6cc815ae1c2854140aaa1cac6c65))
+* **users:** add initial version of user service and handlers ([46e28e5](https://github.com/Fuwad13/snip/commit/46e28e5f6722050c00b4de59b6ad37f3094e453c))
+
+
+### Bug Fixes
+
+* comment out unused functions ([06e6c48](https://github.com/Fuwad13/snip/commit/06e6c485a573f6ba47692a55462d8293255a95f3))
+* fix typo in audit.yaml ([4106e66](https://github.com/Fuwad13/snip/commit/4106e66f2656a2f41d909180d784520c6551219e))
