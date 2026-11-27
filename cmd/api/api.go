@@ -51,7 +51,7 @@ func (app *application) mount(jwtAuth *auth.JWTAuthenticator, rl ratelimiter.Rat
 	r := chi.NewRouter()
 	// TODO: organize routers
 	r.Use(middleware.RequestID)
-	r.Use(middleware.ClientIPFromRemoteAddr)
+	r.Use(middleware.ClientIPFromXFF("127.0.0.1/32", "::1/128"))
 	r.Use(middleware.Logger)
 	r.Use(middleware.Recoverer)
 	r.Use(httpx.RateLimiterMiddleware(rl))
