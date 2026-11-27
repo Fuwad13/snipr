@@ -1,201 +1,199 @@
-# Snipr — URL Shortener API
+﻿# snipr
 
-A fast, self-hosted URL shortener backend written in Go. Snipr lets you shorten URLs anonymously or under a user account, track click analytics, enable/disable links, and manage everything through a clean REST API.
+**snipr** is a self-hosted URL shortener API written in Go. Create short links with or without an account, manage links with a user account, and track clicks through the API.
 
 ## Features
 
-- **URL Shortening** — works without an account; authenticated users get full link management
-- **Custom short codes** — supply your own or let the server generate a 7-character base-62 code
-- **Click analytics** — records IP, user-agent, referrer, country, region, city, device type, browser, OS, and bot detection per click
-- **Link management** — list, search, update, enable/disable, and delete your links
-- **JWT authentication** — sign-up / sign-in returning a bearer token
-- **Swagger UI** — interactive API docs at `/v1/swagger/`
-- **Graceful shutdown** — handles `SIGINT` / `SIGTERM` cleanly
-- **Hot reload** — [Air](https://github.com/air-verse/air) config included for development
+- Shorten URLs anonymously or associate them with an authenticated account
+- Choose a custom short code or let snipr generate one
+- Manage links: list, search, update, enable or disable, and delete
+- Record click details and view per-link or account-level analytics
+- Authenticate with signed JWT bearer tokens
+- Explore the API through Swagger UI
+- Apply configurable request rate limiting
+- Shut down cleanly on `SIGINT` or `SIGTERM`
 
-## Tech Stack
+## Tech stack
 
-| Layer | Technology |
-|---|---|
-| Language | Go 1.27+ |
-| Router | [chi](https://github.com/go-chi/chi) |
+| Area | Technology |
+| --- | --- |
+| Language | Go 1.27.3 |
+| HTTP router | [chi](https://github.com/go-chi/chi) |
 | Database | PostgreSQL 18 |
-| DB driver | [pgx v5](https://github.com/jackc/pgx) (connection pool) |
+| PostgreSQL driver | [pgx v5](https://github.com/jackc/pgx) |
 | Query generation | [sqlc](https://sqlc.dev/) |
 | Migrations | [Goose](https://github.com/pressly/goose) |
-| Auth | JWT ([golang-jwt](https://github.com/golang-jwt/jwt)) |
+| Authentication | JWT ([golang-jwt](https://github.com/golang-jwt/jwt)) |
 | Validation | [go-playground/validator](https://github.com/go-playground/validator) |
-| Logging | [Uber Zap](https://github.com/uber-go/zap) |
-| Docs | [Swaggo](https://github.com/swaggo/swag) |
+| Logging | [Zap](https://github.com/uber-go/zap) |
+| API documentation | [Swaggo](https://github.com/swaggo/swag) |
 
 ## Project Structure
 
 ```
 snipr/
-├── cmd/api/            # Application entry point (main.go, server wiring)
+├── cmd/api/            # Application entry point and server wiring
 ├── internal/
-│   ├── auth/           # Sign-up, sign-in, JWT middleware
-│   ├── users/          # User management
-│   ├── links/          # Link shortening, resolution, CRUD, analytics
-│   ├── config/         # App, DB and JWT config from environment
+│   ├── auth/           # Sign-up, sign-in, and JWT handling
+│   ├── users/          # User operations
+│   ├── links/          # Link shortening, redirects, and management
+│   ├── clicks/         # Click recording and analytics
+│   ├── ratelimiter/    # Fixed-window rate limiting
+│   ├── config/         # Environment-based configuration
 │   ├── db/postgresql/
 │   │   ├── migrations/ # Goose SQL migrations
-│   │   ├── queries/    # Raw SQL for sqlc
-│   │   └── sqlc/       # Generated type-safe Go code
-│   ├── httpx/          # JWT auth middleware helpers
-│   └── jsonx/          # JSON read/write helpers and validation
-├── docs/               # Generated Swagger spec (do not edit manually)
+│   │   ├── queries/    # SQL source for sqlc
+│   │   └── sqlc/       # Generated database code
+│   ├── httpx/          # HTTP and authentication middleware
+│   └── jsonx/          # JSON and validation helpers
+├── docs/               # Generated Swagger specification
 ├── docker-compose.yml  # PostgreSQL service
 ├── Makefile
 └── sqlc.yaml
 ```
 
-## Getting Started
+## Getting started
 
-### Prerequisites
+### Requirements
 
-- Go 1.21+
-- Docker (for PostgreSQL) or a local PostgreSQL instance
-- [Goose](https://github.com/pressly/goose) — `go install github.com/pressly/goose/v3/cmd/goose@latest`
-- [sqlc](https://sqlc.dev/) — `go install github.com/sqlc-dev/sqlc/cmd/sqlc@latest`
-- [Swag](https://github.com/swaggo/swag) — `go install github.com/swaggo/swag/cmd/swag@latest`
-- [Air](https://github.com/air-verse/air) *(optional, for hot reload)* — `go install github.com/air-verse/air@latest`
+- Go 1.27.3 or later
+- Docker Compose, or a local PostgreSQL 18 instance
+- [Goose](https://github.com/pressly/goose): `go install github.com/pressly/goose/v3/cmd/goose@latest`
+- [sqlc](https://sqlc.dev/): `go install github.com/sqlc-dev/sqlc/cmd/sqlc@latest` (for code generation)
+- [Swag](https://github.com/swaggo/swag): `go install github.com/swaggo/swag/cmd/swag@latest` (for documentation generation)
+- [Air](https://github.com/air-verse/air): `go install github.com/air-verse/air@latest` (optional, for live reload)
 
-### 1. Clone & configure
+### 1. Clone and configure
 
-```bash
+```sh
 git clone https://github.com/Fuwad13/snipr.git
 cd snipr
 cp .env.example .env
-# Edit .env with your settings
 ```
+
+Review `.env` and set a private `JWT_SECRET` before running outside local development. The API loads `.env` when it starts.
 
 ### 2. Start PostgreSQL
 
-```bash
+```sh
 docker compose up -d
 ```
 
-### 3. Run migrations
+The Compose service creates a local `snipr` database on port `5432` with the development credentials in `docker-compose.yml`.
 
-```bash
-goose up
+### 3. Apply database migrations
+
+Goose reads environment variables from the process environment; it does not load `.env` itself. Load the Goose settings before running migrations:
+
+```sh
+set -a
+. ./.env
+set +a
+goose -dir "$GOOSE_MIGRATION_DIR" up
 ```
 
-### 4. Run the server
+These commands use a POSIX-compatible shell. In PowerShell, set the Goose variables in the process environment before running `goose -dir $env:GOOSE_MIGRATION_DIR up`.
 
-**Standard:**
-```bash
+### 4. Start the API
+
+```sh
 go run ./cmd/api
 ```
 
-**With hot reload (Air):**
-```bash
-air
-```
-
-The server starts on `http://localhost:8080` by default.
+The server listens on `http://localhost:8080` by default. For live reload during development, run `air` after installing it.
 
 ## Configuration
 
-All configuration is loaded from environment variables (or a `.env` file):
+The API reads these settings from the environment or `.env`:
 
-| Variable | Description | Default |
-|---|---|---|
-| `ADDR` | Listen address | `:8080` |
-| `ENV` | Environment (`dev` / `prod`) | `dev` |
-| `API_VERSION` | Version shown in Swagger | `1.0.0` |
-| `FRONTEND_URL` | Allowed CORS origin | `http://localhost:3000` |
-| `CORS_ALLOWED_ORIGINS` | Comma-separated CORS origins | — |
-| `EXTERNAL_URL` | Public hostname for Swagger host | `localhost:8080` |
-| `GOOSE_DRIVER` | Goose DB driver | `postgres` |
-| `GOOSE_DBSTRING` | Goose connection string | — |
-| `GOOSE_MIGRATION_DIR` | Path to migrations | `./internal/db/postgresql/migrations` |
-| `JWT_SECRET` | Secret key for signing tokens | — |
+| Variable | Purpose | Default |
+| --- | --- | --- |
+| `ADDR` | HTTP listen address | `:8080` |
+| `ENV` | Application environment label | `dev` |
+| `API_VERSION` | Version displayed in Swagger | `1.0.0` |
+| `EXTERNAL_URL` | Public host displayed in Swagger | `localhost:8080` |
+| `FRONTEND_URL` | Fallback allowed CORS origin | `http://localhost:8080` |
+| `CORS_ALLOWED_ORIGINS` | Comma-separated allowed CORS origins; takes precedence over `FRONTEND_URL` | `FRONTEND_URL` value |
+| `GOOSE_DBSTRING` | PostgreSQL connection string used by the API and Goose | `host=localhost port=5432 user=postgres password=postgres dbname=snipr sslmode=disable` |
+| `GOOSE_DRIVER` | Goose database driver | `postgres` |
+| `GOOSE_MIGRATION_DIR` | Goose migration directory | `./internal/db/postgresql/migrations` |
+| `JWT_SECRET` | Secret used to sign JWTs | empty (set this) |
 | `JWT_AUDIENCE` | JWT audience claim | `snipr` |
 | `JWT_ISSUER` | JWT issuer claim | `snipr` |
-| `JWT_EXPIRY` | Token lifetime | `48h` |
+| `JWT_EXPIRY` | JWT lifetime | `48h` |
+| `RATELIMITER_ENABLED` | Enable the in-memory fixed-window rate limiter | `true` |
+| `RATELIMITER_REQUESTS_PER_TIME_FRAME` | Requests allowed in each time frame | `100` |
+| `RATELIMITER_TIMEFRAME` | Rate-limit window duration | `1m` |
 
-## API Overview
+## API
 
-Interactive docs are available at **`/v1/swagger/`** when the server is running.
+With the server running, open [Swagger UI](http://localhost:8080/v1/swagger/) to explore endpoint schemas.
 
-### Auth
+### Authentication and account
 
-| Method | Path | Auth | Description |
-|---|---|---|---|
-| `POST` | `/v1/sign-up` | — | Register a new user, returns JWT |
-| `POST` | `/v1/sign-in` | — | Authenticate, returns JWT |
+| Method | Path | Access | Description |
+| --- | --- | --- | --- |
+| `POST` | `/v1/sign-up` | Public | Create an account and receive a JWT |
+| `POST` | `/v1/sign-in` | Public | Sign in and receive a JWT |
+| `GET` | `/v1/users` | JWT | List users |
 
-### Links
+### Links and analytics
 
-| Method | Path | Auth | Description |
-|---|---|---|---|
-| `POST` | `/v1/links/shorten` | Optional | Shorten a URL |
-| `GET` | `/v1/links` | Required | List your links (paginated, searchable) |
-| `GET` | `/v1/links/{id}` | Required | Get a single link |
-| `PATCH` | `/v1/links/{id}` | Required | Update destination URL or active status |
-| `PATCH` | `/v1/links/{id}/status` | Required | Enable or disable a link |
-| `DELETE` | `/v1/links/{id}` | Required | Delete a link |
+| Method | Path | Access | Description |
+| --- | --- | --- | --- |
+| `POST` | `/v1/links/shorten` | Optional JWT | Shorten a URL; associate it with the account when authenticated |
+| `GET` | `/v1/links` | JWT | List your links, with pagination and filters |
+| `GET` | `/v1/links/{id}` | JWT | Get one of your links |
+| `PATCH` | `/v1/links/{id}` | JWT | Update a link |
+| `PATCH` | `/v1/links/{id}/status` | JWT | Enable or disable a link |
+| `DELETE` | `/v1/links/{id}` | JWT | Delete a link |
+| `GET` | `/v1/links/{id}/clicks` | JWT | List clicks for a link |
+| `GET` | `/v1/links/{id}/analytics` | JWT | Get analytics for a link |
+| `GET` | `/v1/analytics` | JWT | Get account-level analytics |
 
-### Redirect
+### Redirect and service endpoints
 
 | Method | Path | Description |
-|---|---|---|
-| `GET` | `/{shortCode}` | Resolve short code and redirect to original URL |
+| --- | --- | --- |
+| `GET` | `/{shortCode}` | Redirect to the destination and record the click |
+| `GET` | `/v1/health` | Health check |
+| `GET` | `/v1/swagger/` | Swagger UI |
 
-#### Shorten a link (example)
+### Shorten a URL
 
-```bash
+```sh
 curl -X POST http://localhost:8080/v1/links/shorten \
-  -H "Content-Type: application/json" \
-  -d '{"original_url": "https://example.com/some/long/path"}'
+  -H 'Content-Type: application/json' \
+  -d '{"original_url":"https://example.com/some/long/path"}'
 ```
 
-Provide `short_code` to use a custom alias:
+Include a bearer token to associate the link with your account, and optionally provide `short_code` for a custom alias:
 
-```bash
+```sh
 curl -X POST http://localhost:8080/v1/links/shorten \
-  -H "Content-Type: application/json" \
-  -H "Authorization: Bearer <token>" \
-  -d '{"original_url": "https://example.com", "short_code": "mylink"}'
+  -H 'Content-Type: application/json' \
+  -H 'Authorization: Bearer <token>' \
+  -d '{"original_url":"https://example.com","short_code":"mylink"}'
 ```
 
-### Query parameters for `GET /v1/links`
+`GET /v1/links` accepts these query parameters:
 
-| Parameter | Type | Description |
-|---|---|---|
-| `limit` | integer | Max results (default 20, max 100) |
-| `offset` | integer | Pagination offset (default 0) |
-| `search` | string | Filter by short code or original URL |
-| `is_active` | boolean | Filter by active status |
+| Parameter | Description |
+| --- | --- |
+| `limit` | Maximum results (default `20`, maximum `100`) |
+| `offset` | Number of results to skip (default `0`) |
+| `search` | Match a short code or destination URL |
+| `is_active` | Filter by active status (`true` or `false`) |
 
 ## Development
 
-### Generate Swagger docs
-
-```bash
-make gen-docs
-```
-
-### Create a new migration
-
-```bash
-make migrate-create name=<migration_name>
-```
-
-### Regenerate sqlc code
-
-```bash
-make gen-sql
-```
-
-### Run tests
-
-```bash
-go test ./...
+```sh
+make gen-docs                         # Regenerate Swagger documentation
+make gen-sql                          # Regenerate sqlc code
+make migrate-create name=<name>       # Create a Goose migration
+go test ./...                         # Run tests
 ```
 
 ## License
 
-[Apache 2.0](LICENSE)
+[Apache License 2.0](LICENSE)
