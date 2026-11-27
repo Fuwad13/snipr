@@ -351,14 +351,14 @@ definitions:
     type: object
 info:
   contact:
-    email: snipurl@gmail.com
-    name: SNIP API Support
+    email: sniprurl@gmail.com
+    name: SNIPR API Support
     url: http://www.swagger.io/support
-  description: API for SNIP URL shortener service
+  description: API for SNIPR URL shortener service
   license:
     name: Apache 2.0
     url: http://www.apache.org/licenses/LICENSE-2.0.html
-  title: SNIP API
+  title: SNIPR API
 paths:
   /analytics:
     get:

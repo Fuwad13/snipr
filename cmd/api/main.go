@@ -4,21 +4,21 @@ import (
 	"context"
 	"time"
 
-	"github.com/Fuwad13/snip/internal/auth"
-	"github.com/Fuwad13/snip/internal/config"
-	"github.com/Fuwad13/snip/internal/jsonx"
-	"github.com/Fuwad13/snip/internal/ratelimiter"
+	"github.com/Fuwad13/snipr/internal/auth"
+	"github.com/Fuwad13/snipr/internal/config"
+	"github.com/Fuwad13/snipr/internal/jsonx"
+	"github.com/Fuwad13/snipr/internal/ratelimiter"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/joho/godotenv"
 	"go.uber.org/zap"
 )
 
-//	@title			SNIP API
-//	@description	API for SNIP URL shortener service
+//	@title			SNIPR API
+//	@description	API for SNIPR URL shortener service
 
-//	@contact.name	SNIP API Support
+//	@contact.name	SNIPR API Support
 //	@contact.url	http://www.swagger.io/support
-//	@contact.email	snipurl@gmail.com
+//	@contact.email	sniprurl@gmail.com
 
 //	@license.name	Apache 2.0
 //	@license.url	http://www.apache.org/licenses/LICENSE-2.0.html

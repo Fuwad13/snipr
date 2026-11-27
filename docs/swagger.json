@@ -1,12 +1,12 @@
 {
     "swagger": "2.0",
     "info": {
-        "description": "API for SNIP URL shortener service",
-        "title": "SNIP API",
+        "description": "API for SNIPR URL shortener service",
+        "title": "SNIPR API",
         "contact": {
-            "name": "SNIP API Support",
+            "name": "SNIPR API Support",
             "url": "http://www.swagger.io/support",
-            "email": "snipurl@gmail.com"
+            "email": "sniprurl@gmail.com"
         },
         "license": {
             "name": "Apache 2.0",

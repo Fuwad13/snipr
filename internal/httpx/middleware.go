@@ -5,9 +5,9 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/Fuwad13/snip/internal/auth"
-	"github.com/Fuwad13/snip/internal/jsonx"
-	"github.com/Fuwad13/snip/internal/ratelimiter"
+	"github.com/Fuwad13/snipr/internal/auth"
+	"github.com/Fuwad13/snipr/internal/jsonx"
+	"github.com/Fuwad13/snipr/internal/ratelimiter"
 	"github.com/go-chi/chi/v5/middleware"
 )
 

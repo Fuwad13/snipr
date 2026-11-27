@@ -1,6 +1,6 @@
-# Snip — URL Shortener API
+# Snipr — URL Shortener API
 
-A fast, self-hosted URL shortener backend written in Go. Snip lets you shorten URLs anonymously or under a user account, track click analytics, enable/disable links, and manage everything through a clean REST API.
+A fast, self-hosted URL shortener backend written in Go. Snipr lets you shorten URLs anonymously or under a user account, track click analytics, enable/disable links, and manage everything through a clean REST API.
 
 ## Features
 
@@ -31,7 +31,7 @@ A fast, self-hosted URL shortener backend written in Go. Snip lets you shorten U
 ## Project Structure
 
 ```
-snip/
+snipr/
 ├── cmd/api/            # Application entry point (main.go, server wiring)
 ├── internal/
 │   ├── auth/           # Sign-up, sign-in, JWT middleware
@@ -64,8 +64,8 @@ snip/
 ### 1. Clone & configure
 
 ```bash
-git clone https://github.com/Fuwad13/snip.git
-cd snip
+git clone https://github.com/Fuwad13/snipr.git
+cd snipr
 cp .env.example .env
 # Edit .env with your settings
 ```
@@ -112,8 +112,8 @@ All configuration is loaded from environment variables (or a `.env` file):
 | `GOOSE_DBSTRING` | Goose connection string | — |
 | `GOOSE_MIGRATION_DIR` | Path to migrations | `./internal/db/postgresql/migrations` |
 | `JWT_SECRET` | Secret key for signing tokens | — |
-| `JWT_AUDIENCE` | JWT audience claim | `snip` |
-| `JWT_ISSUER` | JWT issuer claim | `snip` |
+| `JWT_AUDIENCE` | JWT audience claim | `snipr` |
+| `JWT_ISSUER` | JWT issuer claim | `snipr` |
 | `JWT_EXPIRY` | Token lifetime | `48h` |
 
 ## API Overview

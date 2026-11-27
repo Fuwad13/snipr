@@ -3,7 +3,7 @@ package links
 import (
 	"context"
 
-	repo "github.com/Fuwad13/snip/internal/db/postgresql/sqlc"
+	repo "github.com/Fuwad13/snipr/internal/db/postgresql/sqlc"
 )
 
 type linkRepository struct {

@@ -10,9 +10,9 @@ const docTemplate = `{
         "description": "{{escape .Description}}",
         "title": "{{.Title}}",
         "contact": {
-            "name": "SNIP API Support",
+            "name": "SNIPR API Support",
             "url": "http://www.swagger.io/support",
-            "email": "snipurl@gmail.com"
+            "email": "sniprurl@gmail.com"
         },
         "license": {
             "name": "Apache 2.0",
@@ -1355,8 +1355,8 @@ var SwaggerInfo = &swag.Spec{
 	Host:             "",
 	BasePath:         "/v1",
 	Schemes:          []string{},
-	Title:            "SNIP API",
-	Description:      "API for SNIP URL shortener service",
+	Title:            "SNIPR API",
+	Description:      "API for SNIPR URL shortener service",
 	InfoInstanceName: "swagger",
 	SwaggerTemplate:  docTemplate,
 	LeftDelim:        "{{",

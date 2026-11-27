@@ -1,4 +1,4 @@
-module github.com/Fuwad13/snip
+module github.com/Fuwad13/snipr
 
 go 1.27.3
 

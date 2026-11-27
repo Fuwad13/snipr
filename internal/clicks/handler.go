@@ -6,8 +6,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/Fuwad13/snip/internal/httpx"
-	"github.com/Fuwad13/snip/internal/jsonx"
+	"github.com/Fuwad13/snipr/internal/httpx"
+	"github.com/Fuwad13/snipr/internal/jsonx"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 	"go.uber.org/zap"

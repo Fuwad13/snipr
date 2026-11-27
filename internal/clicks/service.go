@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	repo "github.com/Fuwad13/snip/internal/db/postgresql/sqlc"
+	repo "github.com/Fuwad13/snipr/internal/db/postgresql/sqlc"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"

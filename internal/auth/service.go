@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	repo "github.com/Fuwad13/snip/internal/db/postgresql/sqlc"
-	"github.com/Fuwad13/snip/internal/jsonx"
+	repo "github.com/Fuwad13/snipr/internal/db/postgresql/sqlc"
+	"github.com/Fuwad13/snipr/internal/jsonx"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 	"golang.org/x/crypto/bcrypt"

@@ -29,7 +29,7 @@ type DBConfig struct {
 }
 
 func NewDBConfig() *DBConfig {
-	dsn := GetString("GOOSE_DBSTRING", "host=localhost port=5432 user=postgres password=postgres dbname=snip sslmode=disable")
+	dsn := GetString("GOOSE_DBSTRING", "host=localhost port=5432 user=postgres password=postgres dbname=snipr sslmode=disable")
 	return &DBConfig{
 		DSN: dsn,
 	}
@@ -48,8 +48,8 @@ func NewJWTConfig() *JWTConfig {
 		expiry = time.Hour * 24 * 2
 	}
 	secret := GetString("JWT_SECRET", "")
-	audience := GetString("JWT_AUDIENCE", "snip")
-	issuer := GetString("JWT_ISSUER", "snip")
+	audience := GetString("JWT_AUDIENCE", "snipr")
+	issuer := GetString("JWT_ISSUER", "snipr")
 	return &JWTConfig{
 		Secret:   secret,
 		Audience: audience,
