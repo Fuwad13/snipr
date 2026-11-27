@@ -114,8 +114,8 @@ WHERE
 SELECT
     count(*) AS total_clicks,
     count(DISTINCT c.ip_addr) AS unique_visitors,
-    min(c.clicked_at)::timestamptz AS first_click_at,
-    max(c.clicked_at)::timestamptz AS last_click_at
+    COALESCE(min(c.clicked_at), '0001-01-01 00:00:00+00'::timestamptz)::timestamptz AS first_click_at,
+    COALESCE(max(c.clicked_at), '0001-01-01 00:00:00+00'::timestamptz)::timestamptz AS last_click_at
 FROM
     click c
     JOIN link l ON l.id = c.link_id

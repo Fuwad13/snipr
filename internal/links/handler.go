@@ -1,9 +1,11 @@
 package links
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/Fuwad13/snip/internal/httpx"
 	"github.com/Fuwad13/snip/internal/jsonx"
@@ -14,15 +16,21 @@ import (
 	"go.uber.org/zap"
 )
 
+type ClickRecorder interface {
+	RecordClick(ctx context.Context, linkID int64, ipAddr, userAgent, referrer string) error
+}
+
 type LinkHandler struct {
 	service  *LinkService
+	clicks   ClickRecorder
 	validate *validator.Validate
 	logger   *zap.SugaredLogger
 }
 
-func NewLinkHandler(service *LinkService, v *validator.Validate, logger *zap.SugaredLogger) *LinkHandler {
+func NewLinkHandler(service *LinkService, clicks ClickRecorder, v *validator.Validate, logger *zap.SugaredLogger) *LinkHandler {
 	return &LinkHandler{
 		service:  service,
+		clicks:   clicks,
 		validate: v,
 		logger:   logger,
 	}
@@ -323,6 +331,19 @@ func (h *LinkHandler) Redirect(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		h.handleError(w, r, err)
 		return
+	}
+
+	if h.clicks != nil {
+		ipAddr := middleware.GetClientIP(r.Context())
+		userAgent := r.UserAgent()
+		referrer := r.Referer()
+		go func(linkID int64, ip, ua, ref string) {
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			if err := h.clicks.RecordClick(ctx, linkID, ip, ua, ref); err != nil {
+				h.logger.Errorw("Failed to record click", "link_id", linkID, "error", err)
+			}
+		}(target.ID, ipAddr, userAgent, referrer)
 	}
 
 	http.Redirect(w, r, target.OriginalUrl, http.StatusFound)

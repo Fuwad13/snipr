@@ -51,6 +51,203 @@ definitions:
       username:
         type: string
     type: object
+  clicks.BrowserStatResponse:
+    properties:
+      browser:
+        type: string
+      clicks:
+        type: integer
+    type: object
+  clicks.CityStatResponse:
+    properties:
+      city:
+        type: string
+      clicks:
+        type: integer
+      country_code:
+        type: string
+    type: object
+  clicks.ClickResponse:
+    properties:
+      browser:
+        type: string
+      city:
+        type: string
+      clicked_at:
+        type: string
+      country_code:
+        type: string
+      device:
+        type: string
+      id:
+        type: integer
+      ip_addr:
+        type: string
+      is_bot:
+        type: boolean
+      link_id:
+        type: integer
+      os:
+        type: string
+      referrer:
+        type: string
+      referrer_domain:
+        type: string
+      region:
+        type: string
+      user_agent:
+        type: string
+    type: object
+  clicks.CountryStatResponse:
+    properties:
+      clicks:
+        type: integer
+      country_code:
+        type: string
+    type: object
+  clicks.DeviceStatResponse:
+    properties:
+      clicks:
+        type: integer
+      device:
+        type: string
+    type: object
+  clicks.LinkAnalyticsResponse:
+    properties:
+      browsers:
+        items:
+          $ref: '#/definitions/clicks.BrowserStatResponse'
+        type: array
+      bucket:
+        type: string
+      cities:
+        items:
+          $ref: '#/definitions/clicks.CityStatResponse'
+        type: array
+      countries:
+        items:
+          $ref: '#/definitions/clicks.CountryStatResponse'
+        type: array
+      devices:
+        items:
+          $ref: '#/definitions/clicks.DeviceStatResponse'
+        type: array
+      from:
+        type: string
+      link_id:
+        type: integer
+      os:
+        items:
+          $ref: '#/definitions/clicks.OSStatResponse'
+        type: array
+      referrers:
+        items:
+          $ref: '#/definitions/clicks.ReferrerStatResponse'
+        type: array
+      summary:
+        $ref: '#/definitions/clicks.LinkClickSummaryResponse'
+      time_series:
+        items:
+          $ref: '#/definitions/clicks.TimeSeriesPointResponse'
+        type: array
+      to:
+        type: string
+    type: object
+  clicks.LinkClickSummaryResponse:
+    properties:
+      bot_clicks:
+        type: integer
+      first_click_at:
+        type: string
+      human_clicks:
+        type: integer
+      last_click_at:
+        type: string
+      total_clicks:
+        type: integer
+      unique_visitors:
+        type: integer
+    type: object
+  clicks.OSStatResponse:
+    properties:
+      clicks:
+        type: integer
+      os:
+        type: string
+    type: object
+  clicks.PaginatedClicksResponse:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/clicks.ClickResponse'
+        type: array
+      limit:
+        type: integer
+      offset:
+        type: integer
+      total:
+        type: integer
+    type: object
+  clicks.ReferrerStatResponse:
+    properties:
+      clicks:
+        type: integer
+      referrer_domain:
+        type: string
+    type: object
+  clicks.TimeSeriesPointResponse:
+    properties:
+      bucket:
+        type: string
+      clicks:
+        type: integer
+      unique_visitors:
+        type: integer
+    type: object
+  clicks.UserAnalyticsResponse:
+    properties:
+      bucket:
+        type: string
+      from:
+        type: string
+      summary:
+        $ref: '#/definitions/clicks.UserClickSummaryResponse'
+      time_series:
+        items:
+          $ref: '#/definitions/clicks.UserTimeSeriesPointResponse'
+        type: array
+      to:
+        type: string
+      top_links:
+        items:
+          $ref: '#/definitions/clicks.UserTopLinkResponse'
+        type: array
+    type: object
+  clicks.UserClickSummaryResponse:
+    properties:
+      total_clicks:
+        type: integer
+      unique_visitors:
+        type: integer
+    type: object
+  clicks.UserTimeSeriesPointResponse:
+    properties:
+      bucket:
+        type: string
+      clicks:
+        type: integer
+    type: object
+  clicks.UserTopLinkResponse:
+    properties:
+      clicks:
+        type: integer
+      id:
+        type: integer
+      original_url:
+        type: string
+      short_code:
+        type: string
+    type: object
   jsonx.ErrorResponse:
     properties:
       error:
@@ -163,6 +360,51 @@ info:
     url: http://www.apache.org/licenses/LICENSE-2.0.html
   title: SNIP API
 paths:
+  /analytics:
+    get:
+      description: Get click summary, time series, and top performing links across
+        all links owned by the authenticated user
+      parameters:
+      - description: Start timestamp (RFC3339, default 30 days ago)
+        in: query
+        name: from
+        type: string
+      - description: End timestamp (RFC3339, default now)
+        in: query
+        name: to
+        type: string
+      - description: 'Time series bucket: hour, day, week, or month (default day)'
+        in: query
+        name: bucket
+        type: string
+      - description: Max top links to return (default 10, max 100)
+        in: query
+        name: row_limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/clicks.UserAnalyticsResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/jsonx.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/jsonx.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/jsonx.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Get dashboard analytics for the authenticated user
+      tags:
+      - clicks
   /links:
     get:
       description: Get a paginated list of links owned by the authenticated user
@@ -325,6 +567,106 @@ paths:
       summary: Update a link
       tags:
       - links
+  /links/{id}/analytics:
+    get:
+      description: Get summary, time series, referrers, geo, and device/browser/OS
+        breakdowns for a link owned by the authenticated user
+      parameters:
+      - description: Link ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Start timestamp (RFC3339, default 30 days ago)
+        in: query
+        name: from
+        type: string
+      - description: End timestamp (RFC3339, default now)
+        in: query
+        name: to
+        type: string
+      - description: 'Time series bucket: hour, day, week, or month (default day)'
+        in: query
+        name: bucket
+        type: string
+      - description: Max rows per breakdown (default 10, max 100)
+        in: query
+        name: row_limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/clicks.LinkAnalyticsResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/jsonx.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/jsonx.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/jsonx.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/jsonx.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Get analytics for a link
+      tags:
+      - clicks
+  /links/{id}/clicks:
+    get:
+      description: Get a paginated list of raw click events for a link owned by the
+        authenticated user
+      parameters:
+      - description: Link ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Maximum number of clicks to return (default 20, max 100)
+        in: query
+        name: limit
+        type: integer
+      - description: Number of clicks to skip (default 0)
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/clicks.PaginatedClicksResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/jsonx.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/jsonx.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/jsonx.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/jsonx.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: List clicks for a link
+      tags:
+      - clicks
   /links/{id}/status:
     patch:
       consumes:

@@ -12,6 +12,7 @@ import (
 
 	"github.com/Fuwad13/snip/docs"
 	"github.com/Fuwad13/snip/internal/auth"
+	"github.com/Fuwad13/snip/internal/clicks"
 	"github.com/Fuwad13/snip/internal/config"
 	repo "github.com/Fuwad13/snip/internal/db/postgresql/sqlc"
 	"github.com/Fuwad13/snip/internal/httpx"
@@ -70,8 +71,10 @@ func (app *application) mount(jwtAuth *auth.JWTAuthenticator, rl ratelimiter.Rat
 	userHandler := users.NewUserHandler(userService, app.validate, app.logger)
 	authService := auth.NewAuthService(auth.NewAuthRepository(queries), jwtAuth)
 	authHander := auth.NewAuthHandler(authService, app.validate, app.logger)
+	clickService := clicks.NewClickService(clicks.NewClickRepository(queries))
+	clickHandler := clicks.NewClickHandler(clickService, app.logger)
 	linkService := links.NewLinkService(links.NewLinkRepository(queries))
-	linkHandler := links.NewLinkHandler(linkService, app.validate, app.logger)
+	linkHandler := links.NewLinkHandler(linkService, clickService, app.validate, app.logger)
 
 	r.Get("/{shortCode}", linkHandler.Redirect)
 
@@ -86,6 +89,8 @@ func (app *application) mount(jwtAuth *auth.JWTAuthenticator, rl ratelimiter.Rat
 		r.Post("/sign-up", authHander.SignUpUser)
 		r.Post("/sign-in", authHander.SignInUser)
 
+		r.With(httpx.JWTAuthMiddleware(authService)).Get("/analytics", clickHandler.GetUserAnalytics)
+
 		r.Route("/links", func(r chi.Router) {
 			r.With(httpx.OptionalJWTAuthMiddleware(authService)).Post("/shorten", linkHandler.ShortenLink)
 			r.Group(func(r chi.Router) {
@@ -95,6 +100,8 @@ func (app *application) mount(jwtAuth *auth.JWTAuthenticator, rl ratelimiter.Rat
 				r.Patch("/{id}", linkHandler.UpdateLink)
 				r.Patch("/{id}/status", linkHandler.SetLinkStatus)
 				r.Delete("/{id}", linkHandler.DeleteLink)
+				r.Get("/{id}/clicks", clickHandler.GetLinkClicks)
+				r.Get("/{id}/analytics", clickHandler.GetLinkAnalytics)
 			})
 		})
 	})
