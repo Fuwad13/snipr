@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.2.0](https://github.com/Fuwad13/snipr/compare/v1.1.0...v1.2.0) (2026-11-27)
+
+
+### Features
+
+* **clicks:** implement click tracking and analytics endpoints ([7bf778c](https://github.com/Fuwad13/snipr/commit/7bf778cd28104ea276c1158eacb3b629f9742714))
+
+
+### Bug Fixes
+
+* fix deploy workflow again ([25bc56e](https://github.com/Fuwad13/snipr/commit/25bc56e6c74293386e26dccce2c658a8cfa9d729))
+* fix deploy workflow again ([35a7594](https://github.com/Fuwad13/snipr/commit/35a7594348a757972bfc49f82c98f01f0356739d))
+* fix deploy.yaml again ([9cebea0](https://github.com/Fuwad13/snipr/commit/9cebea0f8e718ab29ba49997bc71b4d865c1719f))
+* fix error in deploy.yaml ([44f71a4](https://github.com/Fuwad13/snipr/commit/44f71a489dbf8183c29e93e1c2b65b13d7fa634f))
+* use ClientIPFromXFF to get client's ip ([d476641](https://github.com/Fuwad13/snipr/commit/d476641ddfefd4c1abfc55138575dc8b6201a91d))
+
 ## [1.1.0](https://github.com/Fuwad13/snip/compare/v1.0.2...v1.1.0) (2026-11-26)
 
 
