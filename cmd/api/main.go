@@ -6,6 +6,7 @@ import (
 
 	"github.com/Fuwad13/snipr/internal/auth"
 	"github.com/Fuwad13/snipr/internal/config"
+	"github.com/Fuwad13/snipr/internal/db/cache"
 	"github.com/Fuwad13/snipr/internal/jsonx"
 	"github.com/Fuwad13/snipr/internal/ratelimiter"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -43,6 +44,7 @@ func main() {
 	dbCfg := config.NewDBConfig()
 	jwtCfg := config.NewJWTConfig()
 	rlCfg := config.NewRateLimiterConfig()
+	redisCfg := config.NewRedisConfig()
 
 	poolCfg, err := pgxpool.ParseConfig(dbCfg.DSN)
 	if err != nil {
@@ -62,9 +64,20 @@ func main() {
 	defer pool.Close()
 
 	if err := pool.Ping(ctx); err != nil {
-		logger.Fatalw("Unable to ping database", "error", err)
+		logger.Errorw("Unable to ping database", "error", err)
 	}
 	logger.Infow("Connected to database pool.")
+
+	var cacheClient cache.CacheClient = &cache.NoOpCacheClient{}
+	if redisCfg.Enabled {
+		cacheClient, err = cache.NewRedisClient(redisCfg.DSN)
+		if err != nil {
+			logger.Warnw("Unable to connect to redis, continuing without cache", "error", err)
+		} else {
+			defer cacheClient.Close()
+			logger.Infow("Connected to redis.")
+		}
+	}
 
 	jwtAuth := auth.NewJWTAuthenticator(jwtCfg.Secret, jwtCfg.Audience, jwtCfg.Issuer, jwtCfg.Expiry)
 	var rateLim ratelimiter.RateLimiter
@@ -78,6 +91,7 @@ func main() {
 		pool,
 		jsonx.NewValidator(),
 		rateLim,
+		cacheClient,
 	)
 
 	app.mount(jwtAuth, rateLim)

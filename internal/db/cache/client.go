@@ -1,0 +1,34 @@
+package cache
+
+import (
+	"context"
+	"errors"
+	"time"
+)
+
+var KeyNotFound = errors.New("key not found")
+
+type CacheClient interface {
+	Get(ctx context.Context, key string) ([]byte, error)
+	Set(ctx context.Context, key string, value any, expiry time.Duration) error
+	Delete(ctx context.Context, key string) error
+	Close() error
+}
+
+type NoOpCacheClient struct{}
+
+func (nc *NoOpCacheClient) Get(ctx context.Context, key string) ([]byte, error) {
+	return nil, KeyNotFound
+}
+
+func (nc *NoOpCacheClient) Set(ctx context.Context, key string, value any, expiry time.Duration) error {
+	return nil
+}
+
+func (nc *NoOpCacheClient) Delete(ctx context.Context, key string) error {
+	return nil
+}
+
+func (nc *NoOpCacheClient) Close() error {
+	return nil
+}

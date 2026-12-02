@@ -78,3 +78,17 @@ func NewRateLimiterConfig() *RateLimiterConfig {
 		Enabled:             enabled,
 	}
 }
+
+type RedisConfig struct {
+	DSN     string
+	Enabled bool
+}
+
+func NewRedisConfig() *RedisConfig {
+	dsn := GetString("REDIS_DSN", "redis://default:pass@localhost:6379/0?protocol=3")
+	enabled := GetBool("REDIS_ENABLED", false)
+	return &RedisConfig{
+		DSN:     dsn,
+		Enabled: enabled,
+	}
+}

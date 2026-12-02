@@ -14,6 +14,7 @@ import (
 	"github.com/Fuwad13/snipr/internal/auth"
 	"github.com/Fuwad13/snipr/internal/clicks"
 	"github.com/Fuwad13/snipr/internal/config"
+	"github.com/Fuwad13/snipr/internal/db/cache"
 	repo "github.com/Fuwad13/snipr/internal/db/postgresql/sqlc"
 	"github.com/Fuwad13/snipr/internal/httpx"
 	"github.com/Fuwad13/snipr/internal/links"
@@ -35,15 +36,17 @@ type application struct {
 	validate    *validator.Validate
 	rateLimiter ratelimiter.RateLimiter
 	env         string
+	cacheClient cache.CacheClient
 }
 
-func newApplication(cfg *config.AppConfig, logger *zap.SugaredLogger, db *pgxpool.Pool, validate *validator.Validate, rateLimiter ratelimiter.RateLimiter) *application {
+func newApplication(cfg *config.AppConfig, logger *zap.SugaredLogger, db *pgxpool.Pool, validate *validator.Validate, rateLimiter ratelimiter.RateLimiter, cacheClient cache.CacheClient) *application {
 	return &application{
 		logger:      logger,
 		db:          db,
 		validate:    validate,
 		rateLimiter: rateLimiter,
 		env:         cfg.Env,
+		cacheClient: cacheClient,
 	}
 }
 
@@ -73,7 +76,7 @@ func (app *application) mount(jwtAuth *auth.JWTAuthenticator, rl ratelimiter.Rat
 	authHander := auth.NewAuthHandler(authService, app.validate, app.logger)
 	clickService := clicks.NewClickService(clicks.NewClickRepository(queries))
 	clickHandler := clicks.NewClickHandler(clickService, app.logger)
-	linkService := links.NewLinkService(links.NewLinkRepository(queries))
+	linkService := links.NewLinkService(links.NewLinkRepository(queries, app.cacheClient))
 	linkHandler := links.NewLinkHandler(linkService, clickService, app.validate, app.logger)
 
 	r.Get("/{shortCode}", linkHandler.Redirect)
