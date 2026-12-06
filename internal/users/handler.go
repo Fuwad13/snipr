@@ -44,7 +44,7 @@ const (
 //	@Success		200	{array}		UserResponse
 //	@Failure		400	{object}	jsonx.ErrorResponse
 //	@Failure		500	{object}	jsonx.ErrorResponse
-//	@Router			/users [get]
+//	@!Router		/users [get]
 func (h *UserHandler) GetUsers(w http.ResponseWriter, r *http.Request) {
 	limit := defaultUsersLimit
 	if v := r.URL.Query().Get("limit"); v != "" {

@@ -18,7 +18,8 @@ import (
 	"github.com/Fuwad13/snipr/internal/httpx"
 	"github.com/Fuwad13/snipr/internal/links"
 	"github.com/Fuwad13/snipr/internal/ratelimiter"
-	"github.com/Fuwad13/snipr/internal/users"
+
+	// "github.com/Fuwad13/snipr/internal/users"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/go-chi/cors"
@@ -69,8 +70,8 @@ func (app *application) mount(jwtAuth *auth.JWTAuthenticator, rl ratelimiter.Rat
 
 	r.Use(middleware.Timeout(60 * time.Second))
 	queries := repo.New(app.db)
-	userService := users.NewUserService(users.NewUserRepository(queries))
-	userHandler := users.NewUserHandler(userService, app.validate, app.logger)
+	// userService := users.NewUserService(users.NewUserRepository(queries))
+	// userHandler := users.NewUserHandler(userService, app.validate, app.logger)
 	authService := auth.NewAuthService(auth.NewAuthRepository(queries), jwtAuth)
 	authHander := auth.NewAuthHandler(authService, app.validate, app.logger)
 	clickService := clicks.NewClickService(clicks.NewClickRepository(queries))
@@ -85,7 +86,7 @@ func (app *application) mount(jwtAuth *auth.JWTAuthenticator, rl ratelimiter.Rat
 			w.Write([]byte("all good"))
 		})
 		r.Get("/swagger/*", httpSwagger.Handler(httpSwagger.URL("doc.json")))
-		r.With(httpx.JWTAuthMiddleware(authService)).Get("/users", userHandler.GetUsers)
+		// r.With(httpx.JWTAuthMiddleware(authService)).Get("/users", userHandler.GetUsers)
 		// r.Post("/users", userHandler.CreateUser)
 		r.Post("/sign-up", authHander.SignUpUser)
 		r.Post("/sign-in", authHander.SignInUser)
