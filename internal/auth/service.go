@@ -10,6 +10,7 @@ import (
 	"github.com/Fuwad13/snipr/internal/jsonx"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 	"golang.org/x/crypto/bcrypt"
 )
 
@@ -36,7 +37,7 @@ func (s *AuthService) SignUpUser(ctx context.Context, req signUpUserPayload) (re
 		ID:           id,
 		Username:     req.Username,
 		Email:        req.Email,
-		PasswordHash: string(hashedPassword),
+		PasswordHash: pgtype.Text{Valid: true, String: string(hashedPassword)},
 	})
 	if err != nil {
 		if strings.Contains(err.Error(), "duplicate key") {
@@ -66,8 +67,11 @@ func (s *AuthService) SignInUser(ctx context.Context, req signInUserPayload) (re
 	if err != nil {
 		return repo.User{}, "", ErrInvalidCredentials
 	}
+	if !user.PasswordHash.Valid {
+		return repo.User{}, "", ErrNoPasswordSet
+	}
 
-	if err := bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(req.Password)); err != nil {
+	if err := bcrypt.CompareHashAndPassword([]byte(user.PasswordHash.String), []byte(req.Password)); err != nil {
 		return repo.User{}, "", ErrInvalidCredentials
 	}
 

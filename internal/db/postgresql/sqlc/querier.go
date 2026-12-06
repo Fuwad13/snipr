@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type Querier interface {
@@ -91,7 +92,7 @@ type Querier interface {
 	// Includes password_hash. Use only in the auth flow.
 	GetUserForLoginByUsername(ctx context.Context, username string) (User, error)
 	// For "confirm current password" before changing password/email
-	GetUserPasswordHash(ctx context.Context, id uuid.UUID) (string, error)
+	GetUserPasswordHash(ctx context.Context, id uuid.UUID) (pgtype.Text, error)
 	GetUserTopLinks(ctx context.Context, arg GetUserTopLinksParams) ([]GetUserTopLinksRow, error)
 	// Admin use
 	GetUsers(ctx context.Context, arg GetUsersParams) ([]GetUsersRow, error)

@@ -95,10 +95,13 @@ func (h *AuthHandler) SignInUser(w http.ResponseWriter, r *http.Request) {
 func (h *AuthHandler) handleError(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.Is(err, ErrDuplicateUser):
-		_ = jsonx.WriteError(w, http.StatusConflict, "a user with this email or username already exists")
+		_ = jsonx.WriteError(w, http.StatusConflict, err.Error())
 
 	case errors.Is(err, ErrInvalidCredentials):
-		_ = jsonx.WriteError(w, http.StatusUnauthorized, "invalid email or password")
+		_ = jsonx.WriteError(w, http.StatusUnauthorized, err.Error())
+
+	case errors.Is(err, ErrNoPasswordSet):
+		_ = jsonx.WriteError(w, http.StatusUnauthorized, err.Error())
 
 	default:
 		h.logger.Errorw("unhandled error in auth handler",

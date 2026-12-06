@@ -79,10 +79,10 @@ RETURNING
 `
 
 type CreateUserParams struct {
-	ID           uuid.UUID `json:"id"`
-	Username     string    `json:"username"`
-	Email        string    `json:"email"`
-	PasswordHash string    `json:"password_hash"`
+	ID           uuid.UUID   `json:"id"`
+	Username     string      `json:"username"`
+	Email        string      `json:"email"`
+	PasswordHash pgtype.Text `json:"password_hash"`
 }
 
 type CreateUserRow struct {
@@ -295,9 +295,9 @@ LIMIT
 `
 
 // For "confirm current password" before changing password/email
-func (q *Queries) GetUserPasswordHash(ctx context.Context, id uuid.UUID) (string, error) {
+func (q *Queries) GetUserPasswordHash(ctx context.Context, id uuid.UUID) (pgtype.Text, error) {
 	row := q.db.QueryRow(ctx, getUserPasswordHash, id)
-	var password_hash string
+	var password_hash pgtype.Text
 	err := row.Scan(&password_hash)
 	return password_hash, err
 }
@@ -413,8 +413,8 @@ WHERE
 `
 
 type UpdateUserPasswordParams struct {
-	ID           uuid.UUID `json:"id"`
-	PasswordHash string    `json:"password_hash"`
+	ID           uuid.UUID   `json:"id"`
+	PasswordHash pgtype.Text `json:"password_hash"`
 }
 
 func (q *Queries) UpdateUserPassword(ctx context.Context, arg UpdateUserPasswordParams) error {

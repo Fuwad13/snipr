@@ -5,6 +5,7 @@ import (
 
 	repo "github.com/Fuwad13/snipr/internal/db/postgresql/sqlc"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type userService struct {
@@ -31,6 +32,6 @@ func (s *userService) CreateUser(ctx context.Context, req createUserPayload) (re
 		ID:           id,
 		Username:     req.Username,
 		Email:        req.Email,
-		PasswordHash: req.Password,
+		PasswordHash: pgtype.Text{Valid: true, String: req.Password},
 	})
 }
