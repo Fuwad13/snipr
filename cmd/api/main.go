@@ -21,8 +21,8 @@ import (
 //	@contact.url	http://www.swagger.io/support
 //	@contact.email	sniprurl@gmail.com
 
-//	@license.name	Apache 2.0
-//	@license.url	http://www.apache.org/licenses/LICENSE-2.0.html
+//	@license.name	MIT
+//	@license.url	https://opensource.org/licenses/MIT
 
 //	@BasePath	/v1
 

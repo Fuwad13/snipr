@@ -356,8 +356,8 @@ info:
     url: http://www.swagger.io/support
   description: API for SNIPR URL shortener service
   license:
-    name: Apache 2.0
-    url: http://www.apache.org/licenses/LICENSE-2.0.html
+    name: MIT
+    url: https://opensource.org/licenses/MIT
   title: SNIPR API
 paths:
   /analytics:

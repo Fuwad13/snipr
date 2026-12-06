@@ -156,4 +156,4 @@ Commits follow [Conventional Commits](https://www.conventionalcommits.org/) (`fe
 
 ## License
 
-[Apache License 2.0](LICENSE)
+[MIT](LICENSE)
