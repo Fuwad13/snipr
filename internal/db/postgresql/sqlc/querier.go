@@ -35,8 +35,9 @@ type Querier interface {
 	DeleteClicksByLinkID(ctx context.Context, linkID int64) error
 	// Retention cleanup job
 	DeleteClicksOlderThan(ctx context.Context, clickedAt time.Time) (int64, error)
-	// Returns rows affected: 0 means not found or not owned by this user
-	DeleteLink(ctx context.Context, arg DeleteLinkParams) (int64, error)
+	// Returns the deleted link's short code (for cache invalidation).
+	// No row means not found or not owned by this user.
+	DeleteLink(ctx context.Context, arg DeleteLinkParams) (string, error)
 	// Cascades to links, which cascade to clicks
 	DeleteUser(ctx context.Context, id uuid.UUID) error
 	GetActiveLinkByShortCode(ctx context.Context, shortCode string) (Link, error)

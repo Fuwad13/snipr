@@ -23,38 +23,67 @@ func (r *linkRepository) CreateLink(ctx context.Context, arg repo.CreateLinkPara
 	return r.q.CreateLink(ctx, arg)
 }
 
+// Mutations invalidate the cached redirect target so disabled, edited, or
+// deleted links stop resolving to stale destinations.
+
 func (r *linkRepository) UpdateLink(ctx context.Context, arg repo.UpdateLinkParams) (repo.Link, error) {
-	return r.q.UpdateLink(ctx, arg)
+	link, err := r.q.UpdateLink(ctx, arg)
+	if err != nil {
+		return link, err
+	}
+	r.invalidateRedirectTarget(ctx, link.ShortCode)
+	return link, nil
 }
 
 func (r *linkRepository) SetLinkActiveStatus(ctx context.Context, arg repo.SetLinkActiveStatusParams) (repo.Link, error) {
-	return r.q.SetLinkActiveStatus(ctx, arg)
+	link, err := r.q.SetLinkActiveStatus(ctx, arg)
+	if err != nil {
+		return link, err
+	}
+	r.invalidateRedirectTarget(ctx, link.ShortCode)
+	return link, nil
 }
 
-func (r *linkRepository) DeleteLink(ctx context.Context, arg repo.DeleteLinkParams) (int64, error) {
-	return r.q.DeleteLink(ctx, arg)
+// DeleteLink returns pgx.ErrNoRows when the link does not exist or is not owned by the user.
+func (r *linkRepository) DeleteLink(ctx context.Context, arg repo.DeleteLinkParams) error {
+	shortCode, err := r.q.DeleteLink(ctx, arg)
+	if err != nil {
+		return err
+	}
+	r.invalidateRedirectTarget(ctx, shortCode)
+	return nil
 }
 
 func (r *linkRepository) GetRedirectTargetByShortCode(ctx context.Context, shortCode string) (repo.GetRedirectTargetByShortCodeRow, error) {
-	cacheKey := fmt.Sprintf("links:%v", shortCode)
-	data, err := r.cacheClient.Get(ctx, cacheKey)
-	if err == nil {
-		var rdr repo.GetRedirectTargetByShortCodeRow
-		if err := json.Unmarshal(data, &rdr); err != nil {
-			return repo.GetRedirectTargetByShortCodeRow{}, err
+	cacheKey := redirectCacheKey(shortCode)
+
+	// Any cache failure (miss, unavailable, corrupt entry) falls back to the database.
+	if data, err := r.cacheClient.Get(ctx, cacheKey); err == nil {
+		var cached repo.GetRedirectTargetByShortCodeRow
+		if err := json.Unmarshal(data, &cached); err == nil {
+			return cached, nil
 		}
 	}
+
 	rdr, err := r.q.GetRedirectTargetByShortCode(ctx, shortCode)
 	if err != nil {
 		return repo.GetRedirectTargetByShortCodeRow{}, err
+	}
 
+	if data, err := json.Marshal(rdr); err == nil {
+		_ = r.cacheClient.Set(ctx, cacheKey, data, redirectCacheTTL)
 	}
-	data, err = json.Marshal(rdr)
-	if err != nil {
-		return repo.GetRedirectTargetByShortCodeRow{}, err
-	}
-	_ = r.cacheClient.Set(ctx, cacheKey, data, 5*time.Hour)
 	return rdr, nil
+}
+
+const redirectCacheTTL = 5 * time.Hour
+
+func redirectCacheKey(shortCode string) string {
+	return fmt.Sprintf("links:%s", shortCode)
+}
+
+func (r *linkRepository) invalidateRedirectTarget(ctx context.Context, shortCode string) {
+	_ = r.cacheClient.Delete(ctx, redirectCacheKey(shortCode))
 }
 
 func (r *linkRepository) GetLinkByIDAndUserID(ctx context.Context, arg repo.GetLinkByIDAndUserIDParams) (repo.Link, error) {

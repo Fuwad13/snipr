@@ -196,17 +196,14 @@ func (s *LinkService) SetLinkActiveStatus(ctx context.Context, id int64, userID 
 }
 
 func (s *LinkService) DeleteLink(ctx context.Context, id int64, userID uuid.UUID) error {
-	rows, err := s.repo.DeleteLink(ctx, repo.DeleteLinkParams{
+	err := s.repo.DeleteLink(ctx, repo.DeleteLinkParams{
 		ID:     id,
 		UserID: &userID,
 	})
-	if err != nil {
-		return err
-	}
-	if rows == 0 {
+	if errors.Is(err, pgx.ErrNoRows) {
 		return ErrLinkNotFound
 	}
-	return nil
+	return err
 }
 
 func (s *LinkService) ResolveShortCode(ctx context.Context, shortCode string) (repo.GetRedirectTargetByShortCodeRow, error) {

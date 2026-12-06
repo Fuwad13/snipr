@@ -102,11 +102,13 @@ func (q *Queries) CreateLink(ctx context.Context, arg CreateLinkParams) (Link, e
 	return i, err
 }
 
-const deleteLink = `-- name: DeleteLink :execrows
+const deleteLink = `-- name: DeleteLink :one
 DELETE FROM link
 WHERE
     id = $1
     AND user_id = $2
+RETURNING
+    short_code
 `
 
 type DeleteLinkParams struct {
@@ -114,13 +116,13 @@ type DeleteLinkParams struct {
 	UserID *uuid.UUID `json:"user_id"`
 }
 
-// Returns rows affected: 0 means not found or not owned by this user
-func (q *Queries) DeleteLink(ctx context.Context, arg DeleteLinkParams) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteLink, arg.ID, arg.UserID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
+// Returns the deleted link's short code (for cache invalidation).
+// No row means not found or not owned by this user.
+func (q *Queries) DeleteLink(ctx context.Context, arg DeleteLinkParams) (string, error) {
+	row := q.db.QueryRow(ctx, deleteLink, arg.ID, arg.UserID)
+	var short_code string
+	err := row.Scan(&short_code)
+	return short_code, err
 }
 
 const getActiveLinkByShortCode = `-- name: GetActiveLinkByShortCode :one

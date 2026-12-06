@@ -39,12 +39,15 @@ WHERE
 RETURNING
     *;
 
--- name: DeleteLink :execrows
--- Returns rows affected: 0 means not found or not owned by this user
+-- name: DeleteLink :one
+-- Returns the deleted link's short code (for cache invalidation).
+-- No row means not found or not owned by this user.
 DELETE FROM link
 WHERE
     id = $1
-    AND user_id = $2;
+    AND user_id = $2
+RETURNING
+    short_code;
 
 -- =====================================================
 -- Redirect hot path
