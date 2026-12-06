@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.3.0](https://github.com/Fuwad13/snipr/compare/v1.2.0...v1.3.0) (2026-12-06)
+
+
+### Features
+
+* add cache layer ([c4b5053](https://github.com/Fuwad13/snipr/commit/c4b50537b7582f5a702fd21a6992a3cfb5c63df4))
+* add user_identity table ([7f518b0](https://github.com/Fuwad13/snipr/commit/7f518b0565b2f5215316e6fef547970cfc75f9d7))
+* **httpx:** trust frontend-supplied client IP via shared proxy secret ([d88465e](https://github.com/Fuwad13/snipr/commit/d88465ed57dc0114c8f99d0baeea3f59c0204c4c))
+* **links:** return total_clicks from GET /v1/links ([abcba02](https://github.com/Fuwad13/snipr/commit/abcba0235b50b9660d7fdee07c88a0d398a737be))
+
+
+### Bug Fixes
+
+* **api:** disable GET /v1/users endpoint ([596e794](https://github.com/Fuwad13/snipr/commit/596e7946e738a435ecfb31406a45cb9698e8bfad))
+* **api:** fail fast on missing JWT secret or unreachable database ([0cf51f9](https://github.com/Fuwad13/snipr/commit/0cf51f90c1717ce3368043474b66f0cfc01580ce))
+* **links:** serve redirects from cache and invalidate on change ([3d75c66](https://github.com/Fuwad13/snipr/commit/3d75c6668d6b24dd03542e55ca67054735c318e1))
+* rename KeyNotFound error to ErrKeyNotFound ([5d31a13](https://github.com/Fuwad13/snipr/commit/5d31a13fbe6bdc58189a2f3825bb702f4ffea0cb))
+
 ## [1.2.0](https://github.com/Fuwad13/snipr/compare/v1.1.0...v1.2.0) (2026-11-27)
 
 
