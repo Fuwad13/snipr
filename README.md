@@ -81,6 +81,7 @@ Settings come from environment variables; a `.env` file in the working directory
 | `EXTERNAL_URL` | Host shown in Swagger | `localhost:8080` |
 | `CORS_ALLOWED_ORIGINS` | Comma-separated allowed origins | value of `FRONTEND_URL` |
 | `FRONTEND_URL` | Fallback CORS origin | `http://localhost:8080` |
+| `PROXY_SECRET` | Shared secret the frontend sends in `X-Proxy-Secret`; requests carrying it have their visitor IP read from `X-Client-IP`. Empty disables this | – |
 | `GOOSE_DBSTRING` | PostgreSQL connection string (API and Goose) | `host=localhost port=5432 user=postgres password=postgres dbname=snipr sslmode=disable` |
 | `GOOSE_DRIVER` | Goose driver | `postgres` |
 | `GOOSE_MIGRATION_DIR` | Goose migrations directory | `./internal/db/postgresql/migrations` |
