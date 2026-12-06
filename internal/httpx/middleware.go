@@ -2,6 +2,8 @@ package httpx
 
 import (
 	"context"
+	"errors"
+	"log"
 	"net/http"
 	"strings"
 
@@ -69,12 +71,29 @@ func authenticateHeader(r *http.Request, w http.ResponseWriter, authsvc *auth.Au
 		return auth.AuthenticatedUser{}, false
 	}
 
-	authenticatedUser, err := authsvc.AuthenticateToken(r.Context(), parts[1], w)
+	authenticatedUser, err := authsvc.AuthenticateToken(r.Context(), parts[1])
 	if err != nil {
+		writeAuthError(w, r, err)
 		return auth.AuthenticatedUser{}, false
 	}
 
 	return authenticatedUser, true
+}
+
+func writeAuthError(w http.ResponseWriter, r *http.Request, err error) {
+	switch {
+	case errors.Is(err, auth.ErrInvalidToken):
+		_ = jsonx.WriteError(w, http.StatusUnauthorized, "Unauthorized: invalid token")
+	case errors.Is(err, auth.ErrInvalidTokenClaims):
+		_ = jsonx.WriteError(w, http.StatusUnauthorized, "Unauthorized: invalid token claims")
+	case errors.Is(err, auth.ErrInvalidTokenUserID):
+		_ = jsonx.WriteError(w, http.StatusUnauthorized, "Unauthorized: invalid user ID")
+	case errors.Is(err, auth.ErrUserNotFound):
+		_ = jsonx.WriteError(w, http.StatusUnauthorized, "Unauthorized: user not found")
+	default:
+		log.Printf("authentication failed: request_id=%s error=%v", middleware.GetReqID(r.Context()), err)
+		_ = jsonx.WriteError(w, http.StatusInternalServerError, "internal server error")
+	}
 }
 
 func RateLimiterMiddleware(rl ratelimiter.RateLimiter) func(http.Handler) http.Handler {

@@ -2,14 +2,15 @@ package auth
 
 import (
 	"context"
-	"net/http"
+	"errors"
+	"fmt"
 	"strings"
 	"time"
 
 	repo "github.com/Fuwad13/snipr/internal/db/postgresql/sqlc"
-	"github.com/Fuwad13/snipr/internal/jsonx"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"golang.org/x/crypto/bcrypt"
 )
@@ -95,34 +96,37 @@ func (s *AuthService) GetUserByID(ctx context.Context, id uuid.UUID) (repo.GetUs
 	return s.repo.getUserByID(ctx, id)
 }
 
-func (s *AuthService) AuthenticateToken(ctx context.Context, token string, w http.ResponseWriter) (AuthenticatedUser, error) {
+// AuthenticateToken validates a JWT and loads its user. It returns one of
+// ErrInvalidToken, ErrInvalidTokenClaims, ErrInvalidTokenUserID or
+// ErrUserNotFound when the token should be rejected, or another error if the
+// user lookup itself failed.
+func (s *AuthService) AuthenticateToken(ctx context.Context, token string) (AuthenticatedUser, error) {
 	jwtToken, err := s.jwtAuth.ValidateToken(token)
 	if err != nil {
-		jsonx.WriteError(w, http.StatusUnauthorized, "Unauthorized: invalid token")
-		return AuthenticatedUser{}, err
+		return AuthenticatedUser{}, fmt.Errorf("%w: %w", ErrInvalidToken, err)
 	}
 
 	claims, ok := jwtToken.Claims.(jwt.MapClaims)
 	if !ok {
-		_ = jsonx.WriteError(w, http.StatusUnauthorized, "Unauthorized: invalid token claims")
-		return AuthenticatedUser{}, err
+		return AuthenticatedUser{}, ErrInvalidTokenClaims
 	}
 
 	subStr, ok := claims["sub"].(string)
 	if !ok {
-		_ = jsonx.WriteError(w, http.StatusUnauthorized, "Unauthorized: invalid user ID")
-		return AuthenticatedUser{}, err
+		return AuthenticatedUser{}, ErrInvalidTokenUserID
 	}
 
 	userID, err := uuid.Parse(subStr)
 	if err != nil {
-		jsonx.WriteError(w, http.StatusUnauthorized, "Unauthorized: invalid user ID")
-		return AuthenticatedUser{}, err
+		return AuthenticatedUser{}, ErrInvalidTokenUserID
 	}
+
 	user, err := s.GetUserByID(ctx, userID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return AuthenticatedUser{}, ErrUserNotFound
+	}
 	if err != nil {
-		jsonx.WriteError(w, http.StatusUnauthorized, "Unauthorized: user not found")
-		return AuthenticatedUser{}, err
+		return AuthenticatedUser{}, fmt.Errorf("load user %s: %w", userID, err)
 	}
 	return AuthenticatedUser{
 		ID:       user.ID,
