@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"errors"
-	"expvar"
 	"net/http"
 	"os"
 	"os/signal"
@@ -85,7 +84,6 @@ func (app *application) mount(jwtAuth *auth.JWTAuthenticator, rl ratelimiter.Rat
 		r.Get("/health", func(w http.ResponseWriter, r *http.Request) {
 			w.Write([]byte("all good"))
 		})
-		r.With(httpx.JWTAuthMiddleware(authService)).Get("/debug/vars", expvar.Handler().ServeHTTP)
 		r.Get("/swagger/*", httpSwagger.Handler(httpSwagger.URL("doc.json")))
 		r.With(httpx.JWTAuthMiddleware(authService)).Get("/users", userHandler.GetUsers)
 		// r.Post("/users", userHandler.CreateUser)

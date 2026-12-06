@@ -43,6 +43,9 @@ func main() {
 	appCfg := config.NewAppConfig()
 	dbCfg := config.NewDBConfig()
 	jwtCfg := config.NewJWTConfig()
+	if jwtCfg.Secret == "" {
+		logger.Fatalw("JWT_SECRET is not set; refusing to start")
+	}
 	rlCfg := config.NewRateLimiterConfig()
 	redisCfg := config.NewRedisConfig()
 
@@ -63,8 +66,11 @@ func main() {
 	}
 	defer pool.Close()
 
-	if err := pool.Ping(ctx); err != nil {
-		logger.Errorw("Unable to ping database", "error", err)
+	pingCtx, cancelPing := context.WithTimeout(ctx, 5*time.Second)
+	defer cancelPing()
+	if err := pool.Ping(pingCtx); err != nil {
+		pool.Close()
+		logger.Fatalw("Unable to ping database", "error", err)
 	}
 	logger.Infow("Connected to database pool.")
 
