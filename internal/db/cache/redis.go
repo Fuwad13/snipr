@@ -36,7 +36,7 @@ func NewRedisClient(dsn string) (CacheClient, error) {
 func (rc *RedisClient) Get(ctx context.Context, key string) ([]byte, error) {
 	data, err := rc.client.Get(ctx, key).Bytes()
 	if err != nil && errors.Is(err, redis.Nil) {
-		return nil, KeyNotFound
+		return nil, ErrKeyNotFound
 	}
 	return data, nil
 }

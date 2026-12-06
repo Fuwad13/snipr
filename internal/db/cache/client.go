@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-var KeyNotFound = errors.New("key not found")
+var ErrKeyNotFound = errors.New("key not found")
 
 type CacheClient interface {
 	Get(ctx context.Context, key string) ([]byte, error)
@@ -18,7 +18,7 @@ type CacheClient interface {
 type NoOpCacheClient struct{}
 
 func (nc *NoOpCacheClient) Get(ctx context.Context, key string) ([]byte, error) {
-	return nil, KeyNotFound
+	return nil, ErrKeyNotFound
 }
 
 func (nc *NoOpCacheClient) Set(ctx context.Context, key string, value any, expiry time.Duration) error {
