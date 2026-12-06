@@ -69,7 +69,8 @@ type Querier interface {
 	//   search    -> substring match on short_code or original_url
 	//   is_active -> filter by status
 	GetLinksByUserID(ctx context.Context, arg GetLinksByUserIDParams) ([]Link, error)
-	// Dashboard list with all-time human click counts per link
+	// Dashboard list with all-time human click counts per link.
+	// Same filters as GetLinksByUserID so it pairs with CountLinksByUserID.
 	GetLinksWithClickCountsByUserID(ctx context.Context, arg GetLinksWithClickCountsByUserIDParams) ([]GetLinksWithClickCountsByUserIDRow, error)
 	GetOSBreakdown(ctx context.Context, arg GetOSBreakdownParams) ([]GetOSBreakdownRow, error)
 	// =====================================================

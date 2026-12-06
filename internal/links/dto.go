@@ -48,27 +48,19 @@ func toLinkResponse(l repo.Link) LinkResponse {
 	}
 }
 
-func toLinkResponses(items []repo.Link) []LinkResponse {
+func toLinkWithClicksResponses(items []repo.GetLinksWithClickCountsByUserIDRow) []LinkResponse {
 	res := make([]LinkResponse, len(items))
 	for i, l := range items {
-		res[i] = toLinkResponse(l)
+		clicks := l.TotalClicks
+		res[i] = LinkResponse{
+			ID:          l.ID,
+			ShortCode:   l.ShortCode,
+			OriginalURL: l.OriginalUrl,
+			IsActive:    l.IsActive,
+			TotalClicks: &clicks,
+			CreatedAt:   l.CreatedAt,
+			UpdatedAt:   l.UpdatedAt,
+		}
 	}
 	return res
 }
-
-// func toLinkWithClicksResponses(items []repo.GetLinksWithClickCountsByUserIDRow) []LinkResponse {
-// 	res := make([]LinkResponse, len(items))
-// 	for i, l := range items {
-// 		clicks := l.TotalClicks
-// 		res[i] = LinkResponse{
-// 			ID:          l.ID,
-// 			ShortCode:   l.ShortCode,
-// 			OriginalURL: l.OriginalUrl,
-// 			IsActive:    l.IsActive,
-// 			TotalClicks: &clicks,
-// 			CreatedAt:   l.CreatedAt,
-// 			UpdatedAt:   l.UpdatedAt,
-// 		}
-// 	}
-// 	return res
-// }

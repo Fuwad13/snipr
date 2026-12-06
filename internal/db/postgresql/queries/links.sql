@@ -169,7 +169,8 @@ WHERE
     );
 
 -- name: GetLinksWithClickCountsByUserID :many
--- Dashboard list with all-time human click counts per link
+-- Dashboard list with all-time human click counts per link.
+-- Same filters as GetLinksByUserID so it pairs with CountLinksByUserID.
 SELECT
     l.*,
     (
@@ -185,6 +186,15 @@ FROM
     link l
 WHERE
     l.user_id = $1
+    AND (
+        sqlc.narg ('is_active')::boolean IS NULL
+        OR l.is_active = sqlc.narg ('is_active')
+    )
+    AND (
+        sqlc.narg ('search')::text IS NULL
+        OR l.short_code ILIKE '%' || sqlc.narg ('search')::text || '%'
+        OR l.original_url ILIKE '%' || sqlc.narg ('search')::text || '%'
+    )
 ORDER BY
     l.created_at DESC
 LIMIT

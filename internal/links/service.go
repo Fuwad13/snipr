@@ -112,7 +112,7 @@ func (s *LinkService) ShortenLink(ctx context.Context, userID *uuid.UUID, req sh
 	return repo.Link{}, ErrShortCodeAlreadyExists
 }
 
-func (s *LinkService) GetLinks(ctx context.Context, userID uuid.UUID, limit, offset int32, search *string, isActive *bool) ([]repo.Link, int64, error) {
+func (s *LinkService) GetLinks(ctx context.Context, userID uuid.UUID, limit, offset int32, search *string, isActive *bool) ([]repo.GetLinksWithClickCountsByUserIDRow, int64, error) {
 	var searchParam pgtype.Text
 	if search != nil && *search != "" {
 		searchParam = pgtype.Text{String: *search, Valid: true}
@@ -123,7 +123,7 @@ func (s *LinkService) GetLinks(ctx context.Context, userID uuid.UUID, limit, off
 		isActiveParam = pgtype.Bool{Bool: *isActive, Valid: true}
 	}
 
-	items, err := s.repo.GetLinksByUserID(ctx, repo.GetLinksByUserIDParams{
+	items, err := s.repo.GetLinksWithClickCountsByUserID(ctx, repo.GetLinksWithClickCountsByUserIDParams{
 		UserID:    &userID,
 		IsActive:  isActiveParam,
 		Search:    searchParam,

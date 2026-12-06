@@ -328,18 +328,29 @@ FROM
     link l
 WHERE
     l.user_id = $1
+    AND (
+        $2::boolean IS NULL
+        OR l.is_active = $2
+    )
+    AND (
+        $3::text IS NULL
+        OR l.short_code ILIKE '%' || $3::text || '%'
+        OR l.original_url ILIKE '%' || $3::text || '%'
+    )
 ORDER BY
     l.created_at DESC
 LIMIT
-    $3
+    $5
 OFFSET
-    $2
+    $4
 `
 
 type GetLinksWithClickCountsByUserIDParams struct {
-	UserID    *uuid.UUID `json:"user_id"`
-	RowOffset int32      `json:"row_offset"`
-	RowLimit  int32      `json:"row_limit"`
+	UserID    *uuid.UUID  `json:"user_id"`
+	IsActive  pgtype.Bool `json:"is_active"`
+	Search    pgtype.Text `json:"search"`
+	RowOffset int32       `json:"row_offset"`
+	RowLimit  int32       `json:"row_limit"`
 }
 
 type GetLinksWithClickCountsByUserIDRow struct {
@@ -353,9 +364,16 @@ type GetLinksWithClickCountsByUserIDRow struct {
 	TotalClicks int64      `json:"total_clicks"`
 }
 
-// Dashboard list with all-time human click counts per link
+// Dashboard list with all-time human click counts per link.
+// Same filters as GetLinksByUserID so it pairs with CountLinksByUserID.
 func (q *Queries) GetLinksWithClickCountsByUserID(ctx context.Context, arg GetLinksWithClickCountsByUserIDParams) ([]GetLinksWithClickCountsByUserIDRow, error) {
-	rows, err := q.db.Query(ctx, getLinksWithClickCountsByUserID, arg.UserID, arg.RowOffset, arg.RowLimit)
+	rows, err := q.db.Query(ctx, getLinksWithClickCountsByUserID,
+		arg.UserID,
+		arg.IsActive,
+		arg.Search,
+		arg.RowOffset,
+		arg.RowLimit,
+	)
 	if err != nil {
 		return nil, err
 	}

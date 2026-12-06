@@ -145,7 +145,7 @@ func (h *LinkHandler) GetLinks(w http.ResponseWriter, r *http.Request) {
 	}
 
 	resp := PaginatedLinksResponse{
-		Items:  toLinkResponses(items),
+		Items:  toLinkWithClicksResponses(items),
 		Total:  total,
 		Limit:  limit,
 		Offset: offset,
