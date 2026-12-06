@@ -37,6 +37,19 @@ var reservedShortCodes = map[string]struct{}{
 	"docs":        {},
 	"robots.txt":  {},
 	"favicon.ico": {},
+	"dashboard":   {},
+	"settings":    {},
+	"profile":     {},
+	"logout":      {},
+	"login":       {},
+	"register":    {},
+	"reset":       {},
+	"forgot":      {},
+	"verify":      {},
+	"not-found":   {},
+	"sign-out":    {},
+	"_next":       {},
+	"styleguide":  {},
 }
 
 type LinkService struct {
