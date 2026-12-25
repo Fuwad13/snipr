@@ -17,7 +17,7 @@ import (
 )
 
 type ClickRecorder interface {
-	RecordClick(ctx context.Context, linkID int64, ipAddr, userAgent, referrer string) error
+	RecordClick(ctx context.Context, linkID int64, ipAddr, userAgent, referrer string, location httpx.Location) error
 }
 
 type LinkHandler struct {
@@ -337,13 +337,14 @@ func (h *LinkHandler) Redirect(w http.ResponseWriter, r *http.Request) {
 		ipAddr := middleware.GetClientIP(r.Context())
 		userAgent := r.UserAgent()
 		referrer := r.Referer()
-		go func(linkID int64, ip, ua, ref string) {
+		location := httpx.LocationFromContext(r.Context())
+		go func(linkID int64, ip, ua, ref string, loc httpx.Location) {
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
-			if err := h.clicks.RecordClick(ctx, linkID, ip, ua, ref); err != nil {
+			if err := h.clicks.RecordClick(ctx, linkID, ip, ua, ref, loc); err != nil {
 				h.logger.Errorw("Failed to record click", "link_id", linkID, "error", err)
 			}
-		}(target.ID, ipAddr, userAgent, referrer)
+		}(target.ID, ipAddr, userAgent, referrer, location)
 	}
 
 	http.Redirect(w, r, target.OriginalUrl, http.StatusFound)
