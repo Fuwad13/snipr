@@ -42,3 +42,37 @@ func TestClientIP(t *testing.T) {
 		})
 	}
 }
+
+func TestClientLocation(t *testing.T) {
+	var got Location
+	h := ClientIP("s3cret")(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = LocationFromContext(r.Context())
+	}))
+	cases := []struct {
+		name, secret, city string
+		want               Location
+	}{
+		{"valid secret", "s3cret", "Dhaka", Location{"BD", "C", "Dhaka"}},
+		{"encoded city", "s3cret", "S%C3%A3o%20Paulo", Location{"BD", "C", "São Paulo"}},
+		{"malformed encoding", "s3cret", "100%", Location{"BD", "C", "100%"}},
+		{"wrong secret", "nope", "Dhaka", Location{}},
+		{"no secret", "", "Dhaka", Location{}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			got = Location{}
+			r := httptest.NewRequest("GET", "/", nil)
+			if c.secret != "" {
+				r.Header.Set(ProxySecretHeader, c.secret)
+			}
+			r.Header.Set(ClientIPHeader, "198.51.100.7")
+			r.Header.Set(ClientCountryHeader, "BD")
+			r.Header.Set(ClientRegionHeader, "C")
+			r.Header.Set(ClientCityHeader, c.city)
+			h.ServeHTTP(httptest.NewRecorder(), r)
+			if got != c.want {
+				t.Fatalf("got %+v want %+v", got, c.want)
+			}
+		})
+	}
+}

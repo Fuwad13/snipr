@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"net/url"
 	"strings"
 
 	"github.com/Fuwad13/snipr/internal/auth"
@@ -16,7 +17,10 @@ import (
 
 type contextKey string
 
-const userContextKey contextKey = "user"
+const (
+	userContextKey     contextKey = "user"
+	locationContextKey contextKey = "location"
+)
 
 func UserFromContext(ctx context.Context) (auth.AuthenticatedUser, bool) {
 	user, ok := ctx.Value(userContextKey).(auth.AuthenticatedUser)
@@ -117,13 +121,42 @@ const (
 	ProxySecretHeader = "X-Proxy-Secret"
 	// ClientIPHeader carries the real visitor IP, set by the trusted frontend.
 	ClientIPHeader = "X-Client-IP"
+	// ClientCountryHeader, ClientRegionHeader and ClientCityHeader carry the visitor's
+	// location, set by the trusted frontend. The city may be percent-encoded.
+	ClientCountryHeader = "X-Client-Country"
+	ClientRegionHeader  = "X-Client-Region"
+	ClientCityHeader    = "X-Client-City"
 )
+
+// Location is where a visitor is, as far as the trusted frontend knows. Fields may be empty.
+type Location struct {
+	CountryCode string
+	Region      string
+	City        string
+}
+
+func LocationFromContext(ctx context.Context) Location {
+	loc, _ := ctx.Value(locationContextKey).(Location)
+	return loc
+}
+
+func locationFromHeaders(h http.Header) Location {
+	city := h.Get(ClientCityHeader)
+	if decoded, err := url.PathUnescape(city); err == nil {
+		city = decoded
+	}
+	return Location{
+		CountryCode: h.Get(ClientCountryHeader),
+		Region:      h.Get(ClientRegionHeader),
+		City:        city,
+	}
+}
 
 // ClientIP resolves the client IP for every request.
 //
 // If secret is non-empty and the request carries a matching ProxySecretHeader,
-// the visitor IP is read from ClientIPHeader (set by the frontend server).
-// Otherwise the header is ignored and X-Forwarded-For is only honored from
+// the visitor IP and location are read from the client headers (set by the frontend server).
+// Otherwise those headers are ignored and X-Forwarded-For is only honored from
 // loopback peers (e.g. a reverse proxy on the same host).
 func ClientIP(secret string) func(http.Handler) http.Handler {
 	loopback := middleware.ClientIPFromXFF("127.0.0.1/32", "::1/128")
@@ -134,7 +167,8 @@ func ClientIP(secret string) func(http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			got := r.Header.Get(ProxySecretHeader)
 			if secret != "" && subtle.ConstantTimeCompare([]byte(got), []byte(secret)) == 1 {
-				trusted.ServeHTTP(w, r)
+				ctx := context.WithValue(r.Context(), locationContextKey, locationFromHeaders(r.Header))
+				trusted.ServeHTTP(w, r.WithContext(ctx))
 				return
 			}
 			fallback.ServeHTTP(w, r)

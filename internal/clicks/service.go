@@ -7,8 +7,10 @@ import (
 	"net/url"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	repo "github.com/Fuwad13/snipr/internal/db/postgresql/sqlc"
+	"github.com/Fuwad13/snipr/internal/httpx"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -36,7 +38,7 @@ func NewClickService(repo *clickRepository) *ClickService {
 	return &ClickService{repo: repo}
 }
 
-func (s *ClickService) RecordClick(ctx context.Context, linkID int64, ipAddr, userAgent, referrer string) error {
+func (s *ClickService) RecordClick(ctx context.Context, linkID int64, ipAddr, userAgent, referrer string, location httpx.Location) error {
 	cleanIP := normalizeIP(ipAddr)
 	refDomain := extractReferrerDomain(referrer)
 	ua := parseUserAgent(userAgent)
@@ -47,6 +49,9 @@ func (s *ClickService) RecordClick(ctx context.Context, linkID int64, ipAddr, us
 		UserAgent:      textParam(strings.TrimSpace(userAgent), 0),
 		Referrer:       textParam(strings.TrimSpace(referrer), 0),
 		ReferrerDomain: textParam(refDomain, 255),
+		CountryCode:    textParam(normalizeCountryCode(location.CountryCode), 2),
+		Region:         textParam(strings.TrimSpace(location.Region), 100),
+		City:           textParam(strings.TrimSpace(location.City), 100),
 		Device:         ua.Device,
 		Browser:        textParam(ua.Browser, 50),
 		Os:             textParam(ua.OS, 50),
@@ -277,11 +282,12 @@ func validateAnalyticsParams(from, to time.Time, bucket string) error {
 }
 
 func textParam(val string, maxLen int) pgtype.Text {
+	val = strings.ReplaceAll(strings.ToValidUTF8(val, ""), "\x00", "")
 	if val == "" {
 		return pgtype.Text{}
 	}
-	if maxLen > 0 && len(val) > maxLen {
-		val = val[:maxLen]
+	if maxLen > 0 && utf8.RuneCountInString(val) > maxLen {
+		val = string([]rune(val)[:maxLen])
 	}
 	return pgtype.Text{String: val, Valid: true}
 }
@@ -295,6 +301,19 @@ func normalizeIP(raw string) string {
 		return host
 	}
 	return raw
+}
+
+func normalizeCountryCode(raw string) string {
+	code := strings.ToUpper(strings.TrimSpace(raw))
+	if len(code) != 2 || code == "XX" {
+		return ""
+	}
+	for _, c := range code {
+		if c < 'A' || c > 'Z' {
+			return ""
+		}
+	}
+	return code
 }
 
 func extractReferrerDomain(raw string) string {
