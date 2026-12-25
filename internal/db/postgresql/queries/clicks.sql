@@ -100,7 +100,6 @@ OFFSET
     $4;
 
 -- name: CountClicksByLinkID :one
--- Bots included, to match GetClicksByLinkID
 SELECT
     count(*)
 FROM
@@ -109,11 +108,9 @@ WHERE
     link_id = $1;
 
 -- =====================================================
--- Analytics: scoped by user and time range, and by link when link_id is set.
--- Bots are excluded unless noted.
+-- Analytics (scoped by user + time range, and by link when link_id is set)
 -- =====================================================
 -- name: GetClickSummary :one
--- Bots are counted apart, in bot_clicks
 SELECT
     count(*) FILTER (
         WHERE
@@ -182,9 +179,6 @@ ORDER BY
     1;
 
 -- name: GetClicksTimeSeriesSplit :many
--- dimension: 'source' | 'country' | 'device' | 'browser' | 'os' | 'link' | 'kind'
--- The busiest keys get a series each; the rest come back with is_other set.
--- 'kind' splits people from bots, so it includes bots.
 WITH
     scoped AS (
         SELECT
@@ -254,7 +248,6 @@ ORDER BY
     1;
 
 -- name: GetClicksByHour :many
--- weekday: 1 (Monday) to 7 (Sunday)
 SELECT
     extract(
         isodow
@@ -287,7 +280,6 @@ ORDER BY
     2;
 
 -- name: GetClickBreakdown :many
--- dimension: 'source' | 'country' | 'device' | 'browser' | 'os'
 SELECT
     (
         CASE sqlc.arg ('dimension')::text

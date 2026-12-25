@@ -22,7 +22,6 @@ WHERE
     link_id = $1
 `
 
-// Bots included, to match GetClicksByLinkID
 func (q *Queries) CountClicksByLinkID(ctx context.Context, linkID int64) (int64, error) {
 	row := q.db.QueryRow(ctx, countClicksByLinkID, linkID)
 	var count int64
@@ -195,7 +194,6 @@ type GetClickBreakdownRow struct {
 	Clicks int64  `json:"clicks"`
 }
 
-// dimension: 'source' | 'country' | 'device' | 'browser' | 'os'
 func (q *Queries) GetClickBreakdown(ctx context.Context, arg GetClickBreakdownParams) ([]GetClickBreakdownRow, error) {
 	rows, err := q.db.Query(ctx, getClickBreakdown,
 		arg.Dimension,
@@ -316,10 +314,8 @@ type GetClickSummaryRow struct {
 }
 
 // =====================================================
-// Analytics: scoped by user and time range, and by link when link_id is set.
-// Bots are excluded unless noted.
+// Analytics (scoped by user + time range, and by link when link_id is set)
 // =====================================================
-// Bots are counted apart, in bot_clicks
 func (q *Queries) GetClickSummary(ctx context.Context, arg GetClickSummaryParams) (GetClickSummaryRow, error) {
 	row := q.db.QueryRow(ctx, getClickSummary,
 		arg.UserID,
@@ -385,7 +381,6 @@ type GetClicksByHourRow struct {
 	Clicks  int64 `json:"clicks"`
 }
 
-// weekday: 1 (Monday) to 7 (Sunday)
 func (q *Queries) GetClicksByHour(ctx context.Context, arg GetClicksByHourParams) ([]GetClicksByHourRow, error) {
 	rows, err := q.db.Query(ctx, getClicksByHour,
 		arg.TimeZone,
@@ -639,9 +634,6 @@ type GetClicksTimeSeriesSplitRow struct {
 	Clicks  int64     `json:"clicks"`
 }
 
-// dimension: 'source' | 'country' | 'device' | 'browser' | 'os' | 'link' | 'kind'
-// The busiest keys get a series each; the rest come back with is_other set.
-// 'kind' splits people from bots, so it includes bots.
 func (q *Queries) GetClicksTimeSeriesSplit(ctx context.Context, arg GetClicksTimeSeriesSplitParams) ([]GetClicksTimeSeriesSplitRow, error) {
 	rows, err := q.db.Query(ctx, getClicksTimeSeriesSplit,
 		arg.Bucket,

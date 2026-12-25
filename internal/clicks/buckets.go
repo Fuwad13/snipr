@@ -11,8 +11,6 @@ import (
 
 const maxBuckets = 2000
 
-// bucketStarts lists the start of every bucket from from up to to, on loc's calendar.
-// It returns false when there would be more than maxBuckets.
 func bucketStarts(from, to time.Time, bucket string, loc *time.Location) ([]time.Time, bool) {
 	var starts []time.Time
 	for t := truncateToBucket(from.In(loc), bucket); t.Before(to); t = nextBucket(t, bucket) {
@@ -52,8 +50,8 @@ func nextBucket(t time.Time, bucket string) time.Time {
 	}
 }
 
-// bucketIndex finds the bucket that a start computed by Postgres belongs to. The two can
-// differ by an hour where a clock change skips midnight, so it takes the nearest start.
+// Postgres and Go can disagree by an hour where a clock change skips midnight, so this
+// takes the nearest start.
 func bucketIndex(starts []time.Time, t time.Time) int {
 	i := sort.Search(len(starts), func(i int) bool { return !starts[i].Before(t) })
 	if i == len(starts) || (i > 0 && t.Sub(starts[i-1]) < starts[i].Sub(t)) {

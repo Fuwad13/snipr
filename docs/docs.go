@@ -951,7 +951,6 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "total_clicks": {
-                    "description": "TotalClicks counts people only, the same as HumanClicks",
                     "type": "integer"
                 },
                 "unique_visitors": {
@@ -991,7 +990,7 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "weekday": {
-                    "description": "Weekday runs from 1 (Monday) to 7 (Sunday)",
+                    "description": "1 (Monday) to 7 (Sunday)",
                     "type": "integer"
                 }
             }
@@ -1114,7 +1113,7 @@ const docTemplate = `{
                     "$ref": "#/definitions/clicks.ClickSummaryResponse"
                 },
                 "time_series": {
-                    "description": "TimeSeries is laid over the current period's buckets, point for point",
+                    "description": "Shifted onto the current period's buckets",
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/clicks.TimeSeriesPointResponse"
@@ -1154,14 +1153,12 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "clicks": {
-                    "description": "Clicks has one count per point in time_series",
                     "type": "array",
                     "items": {
                         "type": "integer"
                     }
                 },
                 "is_other": {
-                    "description": "IsOther marks the one series that adds up everything outside the busiest keys",
                     "type": "boolean"
                 },
                 "key": {

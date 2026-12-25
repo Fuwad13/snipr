@@ -109,7 +109,6 @@ definitions:
       last_click_at:
         type: string
       total_clicks:
-        description: TotalClicks counts people only, the same as HumanClicks
         type: integer
       unique_visitors:
         type: integer
@@ -135,7 +134,7 @@ definitions:
       hour:
         type: integer
       weekday:
-        description: Weekday runs from 1 (Monday) to 7 (Sunday)
+        description: 1 (Monday) to 7 (Sunday)
         type: integer
     type: object
   clicks.LinkAnalyticsResponse:
@@ -216,8 +215,7 @@ definitions:
       summary:
         $ref: '#/definitions/clicks.ClickSummaryResponse'
       time_series:
-        description: TimeSeries is laid over the current period's buckets, point for
-          point
+        description: Shifted onto the current period's buckets
         items:
           $ref: '#/definitions/clicks.TimeSeriesPointResponse'
         type: array
@@ -243,13 +241,10 @@ definitions:
   clicks.SplitSeriesResponse:
     properties:
       clicks:
-        description: Clicks has one count per point in time_series
         items:
           type: integer
         type: array
       is_other:
-        description: IsOther marks the one series that adds up everything outside
-          the busiest keys
         type: boolean
       key:
         type: string

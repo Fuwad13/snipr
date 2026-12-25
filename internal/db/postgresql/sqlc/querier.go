@@ -16,7 +16,6 @@ type Querier interface {
 	CheckEmailExists(ctx context.Context, email string) (bool, error)
 	CheckShortCodeExists(ctx context.Context, shortCode string) (bool, error)
 	CheckUsernameExists(ctx context.Context, username string) (bool, error)
-	// Bots included, to match GetClicksByLinkID
 	CountClicksByLinkID(ctx context.Context, linkID int64) (int64, error)
 	// Same filters as GetLinksByUserID so pagination totals match
 	CountLinksByUserID(ctx context.Context, arg CountLinksByUserIDParams) (int64, error)
@@ -42,28 +41,21 @@ type Querier interface {
 	// Cascades to links, which cascade to clicks
 	DeleteUser(ctx context.Context, id uuid.UUID) error
 	GetActiveLinkByShortCode(ctx context.Context, shortCode string) (Link, error)
-	// dimension: 'source' | 'country' | 'device' | 'browser' | 'os'
 	GetClickBreakdown(ctx context.Context, arg GetClickBreakdownParams) ([]GetClickBreakdownRow, error)
 	// =====================================================
 	// Reads (raw clicks)
 	// =====================================================
 	GetClickByID(ctx context.Context, id int64) (Click, error)
 	// =====================================================
-	// Analytics: scoped by user and time range, and by link when link_id is set.
-	// Bots are excluded unless noted.
+	// Analytics (scoped by user + time range, and by link when link_id is set)
 	// =====================================================
-	// Bots are counted apart, in bot_clicks
 	GetClickSummary(ctx context.Context, arg GetClickSummaryParams) (GetClickSummaryRow, error)
-	// weekday: 1 (Monday) to 7 (Sunday)
 	GetClicksByHour(ctx context.Context, arg GetClicksByHourParams) ([]GetClicksByHourRow, error)
 	// Ownership-checked, paginated raw click log
 	GetClicksByLinkID(ctx context.Context, arg GetClicksByLinkIDParams) ([]Click, error)
 	// bucket: 'hour' | 'day' | 'week' | 'month'
 	// shift_seconds moves clicks forward, to lay an earlier period over the current buckets
 	GetClicksTimeSeries(ctx context.Context, arg GetClicksTimeSeriesParams) ([]GetClicksTimeSeriesRow, error)
-	// dimension: 'source' | 'country' | 'device' | 'browser' | 'os' | 'link' | 'kind'
-	// The busiest keys get a series each; the rest come back with is_other set.
-	// 'kind' splits people from bots, so it includes bots.
 	GetClicksTimeSeriesSplit(ctx context.Context, arg GetClicksTimeSeriesSplitParams) ([]GetClicksTimeSeriesSplitRow, error)
 	// =====================================================
 	// Reads (dashboard / management)

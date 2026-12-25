@@ -32,7 +32,6 @@ type PaginatedClicksResponse struct {
 }
 
 type ClickSummaryResponse struct {
-	// TotalClicks counts people only, the same as HumanClicks
 	TotalClicks    int64      `json:"total_clicks"`
 	UniqueVisitors int64      `json:"unique_visitors"`
 	BotClicks      int64      `json:"bot_clicks"`
@@ -79,7 +78,7 @@ type OSStatResponse struct {
 }
 
 type HourStatResponse struct {
-	// Weekday runs from 1 (Monday) to 7 (Sunday)
+	// 1 (Monday) to 7 (Sunday)
 	Weekday int32 `json:"weekday"`
 	Hour    int32 `json:"hour"`
 	Clicks  int64 `json:"clicks"`
@@ -89,17 +88,15 @@ type PreviousPeriodResponse struct {
 	From    time.Time            `json:"from"`
 	To      time.Time            `json:"to"`
 	Summary ClickSummaryResponse `json:"summary"`
-	// TimeSeries is laid over the current period's buckets, point for point
+	// Shifted onto the current period's buckets
 	TimeSeries []TimeSeriesPointResponse `json:"time_series"`
 }
 
 type SplitSeriesResponse struct {
-	Key string `json:"key"`
-	// IsOther marks the one series that adds up everything outside the busiest keys
-	IsOther bool  `json:"is_other"`
-	Total   int64 `json:"total"`
-	// Clicks has one count per point in time_series
-	Clicks []int64 `json:"clicks"`
+	Key     string  `json:"key"`
+	IsOther bool    `json:"is_other"`
+	Total   int64   `json:"total"`
+	Clicks  []int64 `json:"clicks"`
 }
 
 type SplitResponse struct {
