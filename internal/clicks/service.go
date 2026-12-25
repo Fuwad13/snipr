@@ -6,7 +6,6 @@ import (
 	"net"
 	"net/url"
 	"strings"
-	"time"
 	"unicode/utf8"
 
 	repo "github.com/Fuwad13/snipr/internal/db/postgresql/sqlc"
@@ -15,20 +14,6 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 )
-
-const (
-	DefaultAnalyticsWindow       = 30 * 24 * time.Hour
-	DefaultBucket                = "day"
-	DefaultBreakdownLimit  int32 = 10
-	MaxBreakdownLimit      int32 = 100
-)
-
-var validBuckets = map[string]struct{}{
-	"hour":  {},
-	"day":   {},
-	"week":  {},
-	"month": {},
-}
 
 type ClickService struct {
 	repo *clickRepository
@@ -83,180 +68,6 @@ func (s *ClickService) GetLinkClicks(ctx context.Context, linkID int64, userID u
 	return items, total, nil
 }
 
-func (s *ClickService) GetLinkAnalytics(ctx context.Context, linkID int64, userID uuid.UUID, from, to time.Time, bucket string, rowLimit int32) (LinkAnalyticsResponse, error) {
-	if err := validateAnalyticsParams(from, to, bucket); err != nil {
-		return LinkAnalyticsResponse{}, err
-	}
-	if err := s.ensureLinkOwnership(ctx, linkID, userID); err != nil {
-		return LinkAnalyticsResponse{}, err
-	}
-
-	summary, err := s.repo.GetLinkClickSummary(ctx, repo.GetLinkClickSummaryParams{
-		LinkID: linkID,
-		UserID: &userID,
-		FromTs: from,
-		ToTs:   to,
-	})
-	if err != nil {
-		return LinkAnalyticsResponse{}, err
-	}
-
-	botCounts, err := s.repo.GetBotClickCount(ctx, repo.GetBotClickCountParams{
-		LinkID: linkID,
-		UserID: &userID,
-		FromTs: from,
-		ToTs:   to,
-	})
-	if err != nil {
-		return LinkAnalyticsResponse{}, err
-	}
-
-	timeSeries, err := s.repo.GetClicksTimeSeries(ctx, repo.GetClicksTimeSeriesParams{
-		LinkID: linkID,
-		UserID: &userID,
-		Bucket: bucket,
-		FromTs: from,
-		ToTs:   to,
-	})
-	if err != nil {
-		return LinkAnalyticsResponse{}, err
-	}
-
-	referrers, err := s.repo.GetTopReferrers(ctx, repo.GetTopReferrersParams{
-		LinkID:   linkID,
-		UserID:   &userID,
-		FromTs:   from,
-		ToTs:     to,
-		RowLimit: rowLimit,
-	})
-	if err != nil {
-		return LinkAnalyticsResponse{}, err
-	}
-
-	countries, err := s.repo.GetTopCountries(ctx, repo.GetTopCountriesParams{
-		LinkID:   linkID,
-		UserID:   &userID,
-		FromTs:   from,
-		ToTs:     to,
-		RowLimit: rowLimit,
-	})
-	if err != nil {
-		return LinkAnalyticsResponse{}, err
-	}
-
-	cities, err := s.repo.GetTopCities(ctx, repo.GetTopCitiesParams{
-		LinkID:   linkID,
-		UserID:   &userID,
-		FromTs:   from,
-		ToTs:     to,
-		RowLimit: rowLimit,
-	})
-	if err != nil {
-		return LinkAnalyticsResponse{}, err
-	}
-
-	devices, err := s.repo.GetDeviceBreakdown(ctx, repo.GetDeviceBreakdownParams{
-		LinkID: linkID,
-		UserID: &userID,
-		FromTs: from,
-		ToTs:   to,
-	})
-	if err != nil {
-		return LinkAnalyticsResponse{}, err
-	}
-
-	browsers, err := s.repo.GetBrowserBreakdown(ctx, repo.GetBrowserBreakdownParams{
-		LinkID:   linkID,
-		UserID:   &userID,
-		FromTs:   from,
-		ToTs:     to,
-		RowLimit: rowLimit,
-	})
-	if err != nil {
-		return LinkAnalyticsResponse{}, err
-	}
-
-	oses, err := s.repo.GetOSBreakdown(ctx, repo.GetOSBreakdownParams{
-		LinkID:   linkID,
-		UserID:   &userID,
-		FromTs:   from,
-		ToTs:     to,
-		RowLimit: rowLimit,
-	})
-	if err != nil {
-		return LinkAnalyticsResponse{}, err
-	}
-
-	return LinkAnalyticsResponse{
-		LinkID: linkID,
-		From:   from,
-		To:     to,
-		Bucket: bucket,
-		Summary: LinkClickSummaryResponse{
-			TotalClicks:    summary.TotalClicks,
-			UniqueVisitors: summary.UniqueVisitors,
-			BotClicks:      botCounts.BotClicks,
-			HumanClicks:    botCounts.HumanClicks,
-			FirstClickAt:   timePtrIfNonZero(summary.FirstClickAt),
-			LastClickAt:    timePtrIfNonZero(summary.LastClickAt),
-		},
-		TimeSeries: toTimeSeriesResponses(timeSeries),
-		Referrers:  toReferrerResponses(referrers),
-		Countries:  toCountryResponses(countries),
-		Cities:     toCityResponses(cities),
-		Devices:    toDeviceResponses(devices),
-		Browsers:   toBrowserResponses(browsers),
-		OS:         toOSResponses(oses),
-	}, nil
-}
-
-func (s *ClickService) GetUserAnalytics(ctx context.Context, userID uuid.UUID, from, to time.Time, bucket string, rowLimit int32) (UserAnalyticsResponse, error) {
-	if err := validateAnalyticsParams(from, to, bucket); err != nil {
-		return UserAnalyticsResponse{}, err
-	}
-
-	summary, err := s.repo.GetUserClickSummary(ctx, repo.GetUserClickSummaryParams{
-		UserID: &userID,
-		FromTs: from,
-		ToTs:   to,
-	})
-	if err != nil {
-		return UserAnalyticsResponse{}, err
-	}
-
-	timeSeries, err := s.repo.GetUserClicksTimeSeries(ctx, repo.GetUserClicksTimeSeriesParams{
-		UserID: &userID,
-		Bucket: bucket,
-		FromTs: from,
-		ToTs:   to,
-	})
-	if err != nil {
-		return UserAnalyticsResponse{}, err
-	}
-
-	topLinks, err := s.repo.GetUserTopLinks(ctx, repo.GetUserTopLinksParams{
-		UserID:   &userID,
-		FromTs:   from,
-		ToTs:     to,
-		RowLimit: rowLimit,
-	})
-	if err != nil {
-		return UserAnalyticsResponse{}, err
-	}
-
-	return UserAnalyticsResponse{
-		From:   from,
-		To:     to,
-		Bucket: bucket,
-		Summary: UserClickSummaryResponse{
-			TotalClicks:    summary.TotalClicks,
-			UniqueVisitors: summary.UniqueVisitors,
-		},
-		TimeSeries: toUserTimeSeriesResponses(timeSeries),
-		TopLinks:   toUserTopLinkResponses(topLinks),
-	}, nil
-}
-
 func (s *ClickService) ensureLinkOwnership(ctx context.Context, linkID int64, userID uuid.UUID) error {
 	_, err := s.repo.GetLinkByIDAndUserID(ctx, repo.GetLinkByIDAndUserIDParams{
 		ID:     linkID,
@@ -267,16 +78,6 @@ func (s *ClickService) ensureLinkOwnership(ctx context.Context, linkID int64, us
 			return ErrLinkNotFound
 		}
 		return err
-	}
-	return nil
-}
-
-func validateAnalyticsParams(from, to time.Time, bucket string) error {
-	if !from.Before(to) {
-		return ErrInvalidTimeRange
-	}
-	if _, ok := validBuckets[bucket]; !ok {
-		return ErrInvalidBucket
 	}
 	return nil
 }

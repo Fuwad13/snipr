@@ -31,7 +31,8 @@ type PaginatedClicksResponse struct {
 	Offset int32           `json:"offset"`
 }
 
-type LinkClickSummaryResponse struct {
+type ClickSummaryResponse struct {
+	// TotalClicks counts people only, the same as HumanClicks
 	TotalClicks    int64      `json:"total_clicks"`
 	UniqueVisitors int64      `json:"unique_visitors"`
 	BotClicks      int64      `json:"bot_clicks"`
@@ -77,13 +78,45 @@ type OSStatResponse struct {
 	Clicks int64  `json:"clicks"`
 }
 
-type LinkAnalyticsResponse struct {
-	LinkID     int64                     `json:"link_id"`
+type HourStatResponse struct {
+	// Weekday runs from 1 (Monday) to 7 (Sunday)
+	Weekday int32 `json:"weekday"`
+	Hour    int32 `json:"hour"`
+	Clicks  int64 `json:"clicks"`
+}
+
+type PreviousPeriodResponse struct {
+	From    time.Time            `json:"from"`
+	To      time.Time            `json:"to"`
+	Summary ClickSummaryResponse `json:"summary"`
+	// TimeSeries is laid over the current period's buckets, point for point
+	TimeSeries []TimeSeriesPointResponse `json:"time_series"`
+}
+
+type SplitSeriesResponse struct {
+	Key string `json:"key"`
+	// IsOther marks the one series that adds up everything outside the busiest keys
+	IsOther bool  `json:"is_other"`
+	Total   int64 `json:"total"`
+	// Clicks has one count per point in time_series
+	Clicks []int64 `json:"clicks"`
+}
+
+type SplitResponse struct {
+	By     string                `json:"by"`
+	Series []SplitSeriesResponse `json:"series"`
+}
+
+type AnalyticsResponse struct {
 	From       time.Time                 `json:"from"`
 	To         time.Time                 `json:"to"`
 	Bucket     string                    `json:"bucket"`
-	Summary    LinkClickSummaryResponse  `json:"summary"`
+	TimeZone   string                    `json:"time_zone"`
+	Summary    ClickSummaryResponse      `json:"summary"`
 	TimeSeries []TimeSeriesPointResponse `json:"time_series"`
+	Previous   *PreviousPeriodResponse   `json:"previous,omitempty"`
+	Split      *SplitResponse            `json:"split,omitempty"`
+	ByHour     []HourStatResponse        `json:"by_hour"`
 	Referrers  []ReferrerStatResponse    `json:"referrers"`
 	Countries  []CountryStatResponse     `json:"countries"`
 	Cities     []CityStatResponse        `json:"cities"`
@@ -92,14 +125,9 @@ type LinkAnalyticsResponse struct {
 	OS         []OSStatResponse          `json:"os"`
 }
 
-type UserClickSummaryResponse struct {
-	TotalClicks    int64 `json:"total_clicks"`
-	UniqueVisitors int64 `json:"unique_visitors"`
-}
-
-type UserTimeSeriesPointResponse struct {
-	Bucket time.Time `json:"bucket"`
-	Clicks int64     `json:"clicks"`
+type LinkAnalyticsResponse struct {
+	LinkID int64 `json:"link_id"`
+	AnalyticsResponse
 }
 
 type UserTopLinkResponse struct {
@@ -110,12 +138,16 @@ type UserTopLinkResponse struct {
 }
 
 type UserAnalyticsResponse struct {
-	From       time.Time                     `json:"from"`
-	To         time.Time                     `json:"to"`
-	Bucket     string                        `json:"bucket"`
-	Summary    UserClickSummaryResponse      `json:"summary"`
-	TimeSeries []UserTimeSeriesPointResponse `json:"time_series"`
-	TopLinks   []UserTopLinkResponse         `json:"top_links"`
+	AnalyticsResponse
+	TopLinks []UserTopLinkResponse `json:"top_links"`
+}
+
+func mapSlice[T, R any](items []T, f func(T) R) []R {
+	res := make([]R, len(items))
+	for i, item := range items {
+		res[i] = f(item)
+	}
+	return res
 }
 
 func pgTextPtr(t pgtype.Text) *string {
@@ -161,105 +193,37 @@ func toClickResponses(items []repo.Click) []ClickResponse {
 	return res
 }
 
+func toSummaryResponse(s repo.GetClickSummaryRow) ClickSummaryResponse {
+	return ClickSummaryResponse{
+		TotalClicks:    s.TotalClicks,
+		UniqueVisitors: s.UniqueVisitors,
+		BotClicks:      s.BotClicks,
+		HumanClicks:    s.TotalClicks,
+		FirstClickAt:   timePtrIfNonZero(s.FirstClickAt),
+		LastClickAt:    timePtrIfNonZero(s.LastClickAt),
+	}
+}
+
 func toTimeSeriesResponses(rows []repo.GetClicksTimeSeriesRow) []TimeSeriesPointResponse {
-	res := make([]TimeSeriesPointResponse, len(rows))
-	for i, r := range rows {
-		res[i] = TimeSeriesPointResponse{
-			Bucket:         r.Bucket,
-			Clicks:         r.Clicks,
-			UniqueVisitors: r.UniqueVisitors,
-		}
-	}
-	return res
+	return mapSlice(rows, func(r repo.GetClicksTimeSeriesRow) TimeSeriesPointResponse {
+		return TimeSeriesPointResponse{Bucket: r.Bucket, Clicks: r.Clicks, UniqueVisitors: r.UniqueVisitors}
+	})
 }
 
-func toReferrerResponses(rows []repo.GetTopReferrersRow) []ReferrerStatResponse {
-	res := make([]ReferrerStatResponse, len(rows))
-	for i, r := range rows {
-		res[i] = ReferrerStatResponse{
-			ReferrerDomain: r.ReferrerDomain,
-			Clicks:         r.Clicks,
-		}
-	}
-	return res
-}
-
-func toCountryResponses(rows []repo.GetTopCountriesRow) []CountryStatResponse {
-	res := make([]CountryStatResponse, len(rows))
-	for i, r := range rows {
-		res[i] = CountryStatResponse{
-			CountryCode: r.CountryCode,
-			Clicks:      r.Clicks,
-		}
-	}
-	return res
+func toHourResponses(rows []repo.GetClicksByHourRow) []HourStatResponse {
+	return mapSlice(rows, func(r repo.GetClicksByHourRow) HourStatResponse {
+		return HourStatResponse{Weekday: r.Weekday, Hour: r.Hour, Clicks: r.Clicks}
+	})
 }
 
 func toCityResponses(rows []repo.GetTopCitiesRow) []CityStatResponse {
-	res := make([]CityStatResponse, len(rows))
-	for i, r := range rows {
-		res[i] = CityStatResponse{
-			CountryCode: pgTextPtr(r.CountryCode),
-			City:        pgTextPtr(r.City),
-			Clicks:      r.Clicks,
-		}
-	}
-	return res
-}
-
-func toDeviceResponses(rows []repo.GetDeviceBreakdownRow) []DeviceStatResponse {
-	res := make([]DeviceStatResponse, len(rows))
-	for i, r := range rows {
-		res[i] = DeviceStatResponse{
-			Device: string(r.Device),
-			Clicks: r.Clicks,
-		}
-	}
-	return res
-}
-
-func toBrowserResponses(rows []repo.GetBrowserBreakdownRow) []BrowserStatResponse {
-	res := make([]BrowserStatResponse, len(rows))
-	for i, r := range rows {
-		res[i] = BrowserStatResponse{
-			Browser: r.Browser,
-			Clicks:  r.Clicks,
-		}
-	}
-	return res
-}
-
-func toOSResponses(rows []repo.GetOSBreakdownRow) []OSStatResponse {
-	res := make([]OSStatResponse, len(rows))
-	for i, r := range rows {
-		res[i] = OSStatResponse{
-			OS:     r.Os,
-			Clicks: r.Clicks,
-		}
-	}
-	return res
-}
-
-func toUserTimeSeriesResponses(rows []repo.GetUserClicksTimeSeriesRow) []UserTimeSeriesPointResponse {
-	res := make([]UserTimeSeriesPointResponse, len(rows))
-	for i, r := range rows {
-		res[i] = UserTimeSeriesPointResponse{
-			Bucket: r.Bucket,
-			Clicks: r.Clicks,
-		}
-	}
-	return res
+	return mapSlice(rows, func(r repo.GetTopCitiesRow) CityStatResponse {
+		return CityStatResponse{CountryCode: pgTextPtr(r.CountryCode), City: pgTextPtr(r.City), Clicks: r.Clicks}
+	})
 }
 
 func toUserTopLinkResponses(rows []repo.GetUserTopLinksRow) []UserTopLinkResponse {
-	res := make([]UserTopLinkResponse, len(rows))
-	for i, r := range rows {
-		res[i] = UserTopLinkResponse{
-			ID:          r.ID,
-			ShortCode:   r.ShortCode,
-			OriginalURL: r.OriginalUrl,
-			Clicks:      r.Clicks,
-		}
-	}
-	return res
+	return mapSlice(rows, func(r repo.GetUserTopLinksRow) UserTopLinkResponse {
+		return UserTopLinkResponse{ID: r.ID, ShortCode: r.ShortCode, OriginalURL: r.OriginalUrl, Clicks: r.Clicks}
+	})
 }

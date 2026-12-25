@@ -16,6 +16,7 @@ type Querier interface {
 	CheckEmailExists(ctx context.Context, email string) (bool, error)
 	CheckShortCodeExists(ctx context.Context, shortCode string) (bool, error)
 	CheckUsernameExists(ctx context.Context, username string) (bool, error)
+	// Bots included, to match GetClicksByLinkID
 	CountClicksByLinkID(ctx context.Context, linkID int64) (int64, error)
 	// Same filters as GetLinksByUserID so pagination totals match
 	CountLinksByUserID(ctx context.Context, arg CountLinksByUserIDParams) (int64, error)
@@ -41,17 +42,29 @@ type Querier interface {
 	// Cascades to links, which cascade to clicks
 	DeleteUser(ctx context.Context, id uuid.UUID) error
 	GetActiveLinkByShortCode(ctx context.Context, shortCode string) (Link, error)
-	GetBotClickCount(ctx context.Context, arg GetBotClickCountParams) (GetBotClickCountRow, error)
-	GetBrowserBreakdown(ctx context.Context, arg GetBrowserBreakdownParams) ([]GetBrowserBreakdownRow, error)
+	// dimension: 'source' | 'country' | 'device' | 'browser' | 'os'
+	GetClickBreakdown(ctx context.Context, arg GetClickBreakdownParams) ([]GetClickBreakdownRow, error)
 	// =====================================================
 	// Reads (raw clicks)
 	// =====================================================
 	GetClickByID(ctx context.Context, id int64) (Click, error)
+	// =====================================================
+	// Analytics: scoped by user and time range, and by link when link_id is set.
+	// Bots are excluded unless noted.
+	// =====================================================
+	// Bots are counted apart, in bot_clicks
+	GetClickSummary(ctx context.Context, arg GetClickSummaryParams) (GetClickSummaryRow, error)
+	// weekday: 1 (Monday) to 7 (Sunday)
+	GetClicksByHour(ctx context.Context, arg GetClicksByHourParams) ([]GetClicksByHourRow, error)
 	// Ownership-checked, paginated raw click log
 	GetClicksByLinkID(ctx context.Context, arg GetClicksByLinkIDParams) ([]Click, error)
 	// bucket: 'hour' | 'day' | 'week' | 'month'
+	// shift_seconds moves clicks forward, to lay an earlier period over the current buckets
 	GetClicksTimeSeries(ctx context.Context, arg GetClicksTimeSeriesParams) ([]GetClicksTimeSeriesRow, error)
-	GetDeviceBreakdown(ctx context.Context, arg GetDeviceBreakdownParams) ([]GetDeviceBreakdownRow, error)
+	// dimension: 'source' | 'country' | 'device' | 'browser' | 'os' | 'link' | 'kind'
+	// The busiest keys get a series each; the rest come back with is_other set.
+	// 'kind' splits people from bots, so it includes bots.
+	GetClicksTimeSeriesSplit(ctx context.Context, arg GetClicksTimeSeriesSplitParams) ([]GetClicksTimeSeriesSplitRow, error)
 	// =====================================================
 	// Reads (dashboard / management)
 	// =====================================================
@@ -61,10 +74,6 @@ type Querier interface {
 	GetLinkByIDAndUserID(ctx context.Context, arg GetLinkByIDAndUserIDParams) (Link, error)
 	// Includes inactive links
 	GetLinkByShortCode(ctx context.Context, shortCode string) (Link, error)
-	// =====================================================
-	// Analytics (all scoped by link + time range, bots excluded)
-	// =====================================================
-	GetLinkClickSummary(ctx context.Context, arg GetLinkClickSummaryParams) (GetLinkClickSummaryRow, error)
 	// Optional filters: pass NULL to skip.
 	//   search    -> substring match on short_code or original_url
 	//   is_active -> filter by status
@@ -72,23 +81,15 @@ type Querier interface {
 	// Dashboard list with all-time human click counts per link.
 	// Same filters as GetLinksByUserID so it pairs with CountLinksByUserID.
 	GetLinksWithClickCountsByUserID(ctx context.Context, arg GetLinksWithClickCountsByUserIDParams) ([]GetLinksWithClickCountsByUserIDRow, error)
-	GetOSBreakdown(ctx context.Context, arg GetOSBreakdownParams) ([]GetOSBreakdownRow, error)
 	// =====================================================
 	// Redirect hot path
 	// =====================================================
 	// Minimal columns for the redirect endpoint. Inactive links aren't resolved.
 	GetRedirectTargetByShortCode(ctx context.Context, shortCode string) (GetRedirectTargetByShortCodeRow, error)
 	GetTopCities(ctx context.Context, arg GetTopCitiesParams) ([]GetTopCitiesRow, error)
-	GetTopCountries(ctx context.Context, arg GetTopCountriesParams) ([]GetTopCountriesRow, error)
-	GetTopReferrers(ctx context.Context, arg GetTopReferrersParams) ([]GetTopReferrersRow, error)
 	GetUserByEmail(ctx context.Context, email string) (GetUserByEmailRow, error)
 	GetUserByID(ctx context.Context, id uuid.UUID) (GetUserByIDRow, error)
 	GetUserByUsername(ctx context.Context, username string) (GetUserByUsernameRow, error)
-	// =====================================================
-	// User-level (dashboard) analytics
-	// =====================================================
-	GetUserClickSummary(ctx context.Context, arg GetUserClickSummaryParams) (GetUserClickSummaryRow, error)
-	GetUserClicksTimeSeries(ctx context.Context, arg GetUserClicksTimeSeriesParams) ([]GetUserClicksTimeSeriesRow, error)
 	// Includes password_hash. Use only in the auth flow.
 	GetUserForLoginByEmail(ctx context.Context, email string) (User, error)
 	// Includes password_hash. Use only in the auth flow.
