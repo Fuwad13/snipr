@@ -2,7 +2,6 @@ package clicks
 
 import (
 	"testing"
-	"time"
 
 	repo "github.com/Fuwad13/snipr/internal/db/postgresql/sqlc"
 )
@@ -93,20 +92,6 @@ func TestParseUserAgent(t *testing.T) {
 				t.Fatalf("isBot = %v, want %v", got.IsBot, tc.wantBot)
 			}
 		})
-	}
-}
-
-func TestValidateAnalyticsParams(t *testing.T) {
-	now := time.Now().UTC()
-
-	if err := validateAnalyticsParams(now.Add(-time.Hour), now, "day"); err != nil {
-		t.Fatalf("expected valid params, got %v", err)
-	}
-	if err := validateAnalyticsParams(now, now, "day"); err != ErrInvalidTimeRange {
-		t.Fatalf("expected ErrInvalidTimeRange, got %v", err)
-	}
-	if err := validateAnalyticsParams(now.Add(-time.Hour), now, "year"); err != ErrInvalidBucket {
-		t.Fatalf("expected ErrInvalidBucket, got %v", err)
 	}
 }
 

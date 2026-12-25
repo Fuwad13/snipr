@@ -20,7 +20,6 @@ FROM
     click
 WHERE
     link_id = $1
-    AND is_bot = false
 `
 
 func (q *Queries) CountClicksByLinkID(ctx context.Context, linkID int64) (int64, error) {
@@ -147,88 +146,59 @@ func (q *Queries) DeleteClicksOlderThan(ctx context.Context, clickedAt time.Time
 	return result.RowsAffected(), nil
 }
 
-const getBotClickCount = `-- name: GetBotClickCount :one
+const getClickBreakdown = `-- name: GetClickBreakdown :many
 SELECT
-    count(*) FILTER (
-        WHERE
-            c.is_bot
-    ) AS bot_clicks,
-    count(*) FILTER (
-        WHERE
-            NOT c.is_bot
-    ) AS human_clicks
-FROM
-    click c
-    JOIN link l ON l.id = c.link_id
-WHERE
-    c.link_id = $1
-    AND l.user_id = $2
-    AND c.clicked_at >= $3
-    AND c.clicked_at < $4
-`
-
-type GetBotClickCountParams struct {
-	LinkID int64      `json:"link_id"`
-	UserID *uuid.UUID `json:"user_id"`
-	FromTs time.Time  `json:"from_ts"`
-	ToTs   time.Time  `json:"to_ts"`
-}
-
-type GetBotClickCountRow struct {
-	BotClicks   int64 `json:"bot_clicks"`
-	HumanClicks int64 `json:"human_clicks"`
-}
-
-func (q *Queries) GetBotClickCount(ctx context.Context, arg GetBotClickCountParams) (GetBotClickCountRow, error) {
-	row := q.db.QueryRow(ctx, getBotClickCount,
-		arg.LinkID,
-		arg.UserID,
-		arg.FromTs,
-		arg.ToTs,
-	)
-	var i GetBotClickCountRow
-	err := row.Scan(&i.BotClicks, &i.HumanClicks)
-	return i, err
-}
-
-const getBrowserBreakdown = `-- name: GetBrowserBreakdown :many
-SELECT
-    COALESCE(c.browser, 'Unknown') AS browser,
+    (
+        CASE $1::text
+            WHEN 'source' THEN COALESCE(c.referrer_domain, 'direct')
+            WHEN 'country' THEN COALESCE(c.country_code, 'XX')
+            WHEN 'device' THEN c.device::text
+            WHEN 'browser' THEN COALESCE(c.browser, 'Unknown')
+            WHEN 'os' THEN COALESCE(c.os, 'Unknown')
+            ELSE ''
+        END
+    )::text AS key,
     count(*) AS clicks
 FROM
     click c
     JOIN link l ON l.id = c.link_id
 WHERE
-    c.link_id = $1
-    AND l.user_id = $2
+    l.user_id = $2
+    AND (
+        $3::bigint IS NULL
+        OR l.id = $3
+    )
     AND c.is_bot = false
-    AND c.clicked_at >= $3
-    AND c.clicked_at < $4
+    AND c.clicked_at >= $4
+    AND c.clicked_at < $5
 GROUP BY
     1
 ORDER BY
-    clicks DESC
+    clicks DESC,
+    1
 LIMIT
-    $5
+    $6
 `
 
-type GetBrowserBreakdownParams struct {
-	LinkID   int64      `json:"link_id"`
-	UserID   *uuid.UUID `json:"user_id"`
-	FromTs   time.Time  `json:"from_ts"`
-	ToTs     time.Time  `json:"to_ts"`
-	RowLimit int32      `json:"row_limit"`
+type GetClickBreakdownParams struct {
+	Dimension string      `json:"dimension"`
+	UserID    *uuid.UUID  `json:"user_id"`
+	LinkID    pgtype.Int8 `json:"link_id"`
+	FromTs    time.Time   `json:"from_ts"`
+	ToTs      time.Time   `json:"to_ts"`
+	RowLimit  int32       `json:"row_limit"`
 }
 
-type GetBrowserBreakdownRow struct {
-	Browser string `json:"browser"`
-	Clicks  int64  `json:"clicks"`
+type GetClickBreakdownRow struct {
+	Key    string `json:"key"`
+	Clicks int64  `json:"clicks"`
 }
 
-func (q *Queries) GetBrowserBreakdown(ctx context.Context, arg GetBrowserBreakdownParams) ([]GetBrowserBreakdownRow, error) {
-	rows, err := q.db.Query(ctx, getBrowserBreakdown,
-		arg.LinkID,
+func (q *Queries) GetClickBreakdown(ctx context.Context, arg GetClickBreakdownParams) ([]GetClickBreakdownRow, error) {
+	rows, err := q.db.Query(ctx, getClickBreakdown,
+		arg.Dimension,
 		arg.UserID,
+		arg.LinkID,
 		arg.FromTs,
 		arg.ToTs,
 		arg.RowLimit,
@@ -237,10 +207,10 @@ func (q *Queries) GetBrowserBreakdown(ctx context.Context, arg GetBrowserBreakdo
 		return nil, err
 	}
 	defer rows.Close()
-	var items []GetBrowserBreakdownRow
+	var items []GetClickBreakdownRow
 	for rows.Next() {
-		var i GetBrowserBreakdownRow
-		if err := rows.Scan(&i.Browser, &i.Clicks); err != nil {
+		var i GetClickBreakdownRow
+		if err := rows.Scan(&i.Key, &i.Clicks); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -287,6 +257,156 @@ func (q *Queries) GetClickByID(ctx context.Context, id int64) (Click, error) {
 	return i, err
 }
 
+const getClickSummary = `-- name: GetClickSummary :one
+SELECT
+    count(*) FILTER (
+        WHERE
+            NOT c.is_bot
+    ) AS total_clicks,
+    count(DISTINCT c.ip_addr) FILTER (
+        WHERE
+            NOT c.is_bot
+    ) AS unique_visitors,
+    count(*) FILTER (
+        WHERE
+            c.is_bot
+    ) AS bot_clicks,
+    COALESCE(
+        min(c.clicked_at) FILTER (
+            WHERE
+                NOT c.is_bot
+        ),
+        '0001-01-01 00:00:00+00'::timestamptz
+    )::timestamptz AS first_click_at,
+    COALESCE(
+        max(c.clicked_at) FILTER (
+            WHERE
+                NOT c.is_bot
+        ),
+        '0001-01-01 00:00:00+00'::timestamptz
+    )::timestamptz AS last_click_at
+FROM
+    click c
+    JOIN link l ON l.id = c.link_id
+WHERE
+    l.user_id = $1
+    AND (
+        $2::bigint IS NULL
+        OR l.id = $2
+    )
+    AND c.clicked_at >= $3
+    AND c.clicked_at < $4
+`
+
+type GetClickSummaryParams struct {
+	UserID *uuid.UUID  `json:"user_id"`
+	LinkID pgtype.Int8 `json:"link_id"`
+	FromTs time.Time   `json:"from_ts"`
+	ToTs   time.Time   `json:"to_ts"`
+}
+
+type GetClickSummaryRow struct {
+	TotalClicks    int64     `json:"total_clicks"`
+	UniqueVisitors int64     `json:"unique_visitors"`
+	BotClicks      int64     `json:"bot_clicks"`
+	FirstClickAt   time.Time `json:"first_click_at"`
+	LastClickAt    time.Time `json:"last_click_at"`
+}
+
+// =====================================================
+// Analytics (scoped by user + time range, and by link when link_id is set)
+// =====================================================
+func (q *Queries) GetClickSummary(ctx context.Context, arg GetClickSummaryParams) (GetClickSummaryRow, error) {
+	row := q.db.QueryRow(ctx, getClickSummary,
+		arg.UserID,
+		arg.LinkID,
+		arg.FromTs,
+		arg.ToTs,
+	)
+	var i GetClickSummaryRow
+	err := row.Scan(
+		&i.TotalClicks,
+		&i.UniqueVisitors,
+		&i.BotClicks,
+		&i.FirstClickAt,
+		&i.LastClickAt,
+	)
+	return i, err
+}
+
+const getClicksByHour = `-- name: GetClicksByHour :many
+SELECT
+    extract(
+        isodow
+        FROM
+            c.clicked_at AT TIME ZONE $1::text
+    )::int AS weekday,
+    extract(
+        HOUR
+        FROM
+            c.clicked_at AT TIME ZONE $1::text
+    )::int AS hour,
+    count(*) AS clicks
+FROM
+    click c
+    JOIN link l ON l.id = c.link_id
+WHERE
+    l.user_id = $2
+    AND (
+        $3::bigint IS NULL
+        OR l.id = $3
+    )
+    AND c.is_bot = false
+    AND c.clicked_at >= $4
+    AND c.clicked_at < $5
+GROUP BY
+    1,
+    2
+ORDER BY
+    1,
+    2
+`
+
+type GetClicksByHourParams struct {
+	TimeZone string      `json:"time_zone"`
+	UserID   *uuid.UUID  `json:"user_id"`
+	LinkID   pgtype.Int8 `json:"link_id"`
+	FromTs   time.Time   `json:"from_ts"`
+	ToTs     time.Time   `json:"to_ts"`
+}
+
+type GetClicksByHourRow struct {
+	Weekday int32 `json:"weekday"`
+	Hour    int32 `json:"hour"`
+	Clicks  int64 `json:"clicks"`
+}
+
+func (q *Queries) GetClicksByHour(ctx context.Context, arg GetClicksByHourParams) ([]GetClicksByHourRow, error) {
+	rows, err := q.db.Query(ctx, getClicksByHour,
+		arg.TimeZone,
+		arg.UserID,
+		arg.LinkID,
+		arg.FromTs,
+		arg.ToTs,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GetClicksByHourRow
+	for rows.Next() {
+		var i GetClicksByHourRow
+		if err := rows.Scan(&i.Weekday, &i.Hour, &i.Clicks); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getClicksByLinkID = `-- name: GetClicksByLinkID :many
 SELECT
     c.id, c.link_id, c.clicked_at, c.ip_addr, c.user_agent, c.referrer, c.referrer_domain, c.country_code, c.region, c.city, c.device, c.browser, c.os, c.is_bot
@@ -297,7 +417,8 @@ WHERE
     c.link_id = $1
     AND l.user_id = $2
 ORDER BY
-    c.clicked_at DESC
+    c.clicked_at DESC,
+    c.id DESC
 LIMIT
     $3
 OFFSET
@@ -354,18 +475,25 @@ func (q *Queries) GetClicksByLinkID(ctx context.Context, arg GetClicksByLinkIDPa
 
 const getClicksTimeSeries = `-- name: GetClicksTimeSeries :many
 SELECT
-    date_trunc($3::text, c.clicked_at)::timestamptz AS bucket,
+    date_trunc(
+        $1::text,
+        c.clicked_at + make_interval(secs => $2::float8),
+        $3::text
+    )::timestamptz AS bucket,
     count(*) AS clicks,
     count(DISTINCT c.ip_addr) AS unique_visitors
 FROM
     click c
     JOIN link l ON l.id = c.link_id
 WHERE
-    c.link_id = $1
-    AND l.user_id = $2
+    l.user_id = $4
+    AND (
+        $5::bigint IS NULL
+        OR l.id = $5
+    )
     AND c.is_bot = false
-    AND c.clicked_at >= $4
-    AND c.clicked_at < $5
+    AND c.clicked_at >= $6
+    AND c.clicked_at < $7
 GROUP BY
     1
 ORDER BY
@@ -373,11 +501,13 @@ ORDER BY
 `
 
 type GetClicksTimeSeriesParams struct {
-	LinkID int64      `json:"link_id"`
-	UserID *uuid.UUID `json:"user_id"`
-	Bucket string     `json:"bucket"`
-	FromTs time.Time  `json:"from_ts"`
-	ToTs   time.Time  `json:"to_ts"`
+	Bucket       string      `json:"bucket"`
+	ShiftSeconds float64     `json:"shift_seconds"`
+	TimeZone     string      `json:"time_zone"`
+	UserID       *uuid.UUID  `json:"user_id"`
+	LinkID       pgtype.Int8 `json:"link_id"`
+	FromTs       time.Time   `json:"from_ts"`
+	ToTs         time.Time   `json:"to_ts"`
 }
 
 type GetClicksTimeSeriesRow struct {
@@ -387,11 +517,14 @@ type GetClicksTimeSeriesRow struct {
 }
 
 // bucket: 'hour' | 'day' | 'week' | 'month'
+// shift_seconds moves clicks forward, to lay an earlier period over the current buckets
 func (q *Queries) GetClicksTimeSeries(ctx context.Context, arg GetClicksTimeSeriesParams) ([]GetClicksTimeSeriesRow, error) {
 	rows, err := q.db.Query(ctx, getClicksTimeSeries,
-		arg.LinkID,
-		arg.UserID,
 		arg.Bucket,
+		arg.ShiftSeconds,
+		arg.TimeZone,
+		arg.UserID,
+		arg.LinkID,
 		arg.FromTs,
 		arg.ToTs,
 	)
@@ -413,163 +546,118 @@ func (q *Queries) GetClicksTimeSeries(ctx context.Context, arg GetClicksTimeSeri
 	return items, nil
 }
 
-const getDeviceBreakdown = `-- name: GetDeviceBreakdown :many
+const getClicksTimeSeriesSplit = `-- name: GetClicksTimeSeriesSplit :many
+WITH
+    scoped AS (
+        SELECT
+            c.clicked_at,
+            (
+                CASE $3::text
+                    WHEN 'source' THEN COALESCE(c.referrer_domain, 'direct')
+                    WHEN 'country' THEN COALESCE(c.country_code, 'XX')
+                    WHEN 'device' THEN c.device::text
+                    WHEN 'browser' THEN COALESCE(c.browser, 'Unknown')
+                    WHEN 'os' THEN COALESCE(c.os, 'Unknown')
+                    WHEN 'link' THEN l.short_code
+                    WHEN 'kind' THEN CASE
+                        WHEN c.is_bot THEN 'bot'
+                        ELSE 'human'
+                    END
+                    ELSE ''
+                END
+            )::text AS key
+        FROM
+            click c
+            JOIN link l ON l.id = c.link_id
+        WHERE
+            l.user_id = $4
+            AND (
+                $5::bigint IS NULL
+                OR l.id = $5
+            )
+            AND (
+                c.is_bot = false
+                OR $3::text = 'kind'
+            )
+            AND c.clicked_at >= $6
+            AND c.clicked_at < $7
+    ),
+    top AS (
+        SELECT
+            scoped.key,
+            count(*) AS clicks
+        FROM
+            scoped
+        GROUP BY
+            scoped.key
+        ORDER BY
+            clicks DESC,
+            scoped.key
+        LIMIT
+            $8
+    )
 SELECT
-    c.device,
+    date_trunc(
+        $1::text,
+        s.clicked_at,
+        $2::text
+    )::timestamptz AS bucket,
+    COALESCE(t.key, '')::text AS key,
+    (t.key IS NULL)::boolean AS is_other,
     count(*) AS clicks
 FROM
-    click c
-    JOIN link l ON l.id = c.link_id
-WHERE
-    c.link_id = $1
-    AND l.user_id = $2
-    AND c.is_bot = false
-    AND c.clicked_at >= $3
-    AND c.clicked_at < $4
+    scoped s
+    LEFT JOIN top t ON t.key = s.key
 GROUP BY
-    c.device
+    1,
+    2,
+    3
 ORDER BY
-    clicks DESC
-`
-
-type GetDeviceBreakdownParams struct {
-	LinkID int64      `json:"link_id"`
-	UserID *uuid.UUID `json:"user_id"`
-	FromTs time.Time  `json:"from_ts"`
-	ToTs   time.Time  `json:"to_ts"`
-}
-
-type GetDeviceBreakdownRow struct {
-	Device DeviceType `json:"device"`
-	Clicks int64      `json:"clicks"`
-}
-
-func (q *Queries) GetDeviceBreakdown(ctx context.Context, arg GetDeviceBreakdownParams) ([]GetDeviceBreakdownRow, error) {
-	rows, err := q.db.Query(ctx, getDeviceBreakdown,
-		arg.LinkID,
-		arg.UserID,
-		arg.FromTs,
-		arg.ToTs,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []GetDeviceBreakdownRow
-	for rows.Next() {
-		var i GetDeviceBreakdownRow
-		if err := rows.Scan(&i.Device, &i.Clicks); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const getLinkClickSummary = `-- name: GetLinkClickSummary :one
-SELECT
-    count(*) AS total_clicks,
-    count(DISTINCT c.ip_addr) AS unique_visitors,
-    COALESCE(min(c.clicked_at), '0001-01-01 00:00:00+00'::timestamptz)::timestamptz AS first_click_at,
-    COALESCE(max(c.clicked_at), '0001-01-01 00:00:00+00'::timestamptz)::timestamptz AS last_click_at
-FROM
-    click c
-    JOIN link l ON l.id = c.link_id
-WHERE
-    c.link_id = $1
-    AND l.user_id = $2
-    AND c.is_bot = false
-    AND c.clicked_at >= $3
-    AND c.clicked_at < $4
-`
-
-type GetLinkClickSummaryParams struct {
-	LinkID int64      `json:"link_id"`
-	UserID *uuid.UUID `json:"user_id"`
-	FromTs time.Time  `json:"from_ts"`
-	ToTs   time.Time  `json:"to_ts"`
-}
-
-type GetLinkClickSummaryRow struct {
-	TotalClicks    int64     `json:"total_clicks"`
-	UniqueVisitors int64     `json:"unique_visitors"`
-	FirstClickAt   time.Time `json:"first_click_at"`
-	LastClickAt    time.Time `json:"last_click_at"`
-}
-
-// =====================================================
-// Analytics (all scoped by link + time range, bots excluded)
-// =====================================================
-func (q *Queries) GetLinkClickSummary(ctx context.Context, arg GetLinkClickSummaryParams) (GetLinkClickSummaryRow, error) {
-	row := q.db.QueryRow(ctx, getLinkClickSummary,
-		arg.LinkID,
-		arg.UserID,
-		arg.FromTs,
-		arg.ToTs,
-	)
-	var i GetLinkClickSummaryRow
-	err := row.Scan(
-		&i.TotalClicks,
-		&i.UniqueVisitors,
-		&i.FirstClickAt,
-		&i.LastClickAt,
-	)
-	return i, err
-}
-
-const getOSBreakdown = `-- name: GetOSBreakdown :many
-SELECT
-    COALESCE(c.os, 'Unknown') AS os,
-    count(*) AS clicks
-FROM
-    click c
-    JOIN link l ON l.id = c.link_id
-WHERE
-    c.link_id = $1
-    AND l.user_id = $2
-    AND c.is_bot = false
-    AND c.clicked_at >= $3
-    AND c.clicked_at < $4
-GROUP BY
     1
-ORDER BY
-    clicks DESC
-LIMIT
-    $5
 `
 
-type GetOSBreakdownParams struct {
-	LinkID   int64      `json:"link_id"`
-	UserID   *uuid.UUID `json:"user_id"`
-	FromTs   time.Time  `json:"from_ts"`
-	ToTs     time.Time  `json:"to_ts"`
-	RowLimit int32      `json:"row_limit"`
+type GetClicksTimeSeriesSplitParams struct {
+	Bucket      string      `json:"bucket"`
+	TimeZone    string      `json:"time_zone"`
+	Dimension   string      `json:"dimension"`
+	UserID      *uuid.UUID  `json:"user_id"`
+	LinkID      pgtype.Int8 `json:"link_id"`
+	FromTs      time.Time   `json:"from_ts"`
+	ToTs        time.Time   `json:"to_ts"`
+	SeriesLimit int32       `json:"series_limit"`
 }
 
-type GetOSBreakdownRow struct {
-	Os     string `json:"os"`
-	Clicks int64  `json:"clicks"`
+type GetClicksTimeSeriesSplitRow struct {
+	Bucket  time.Time `json:"bucket"`
+	Key     string    `json:"key"`
+	IsOther bool      `json:"is_other"`
+	Clicks  int64     `json:"clicks"`
 }
 
-func (q *Queries) GetOSBreakdown(ctx context.Context, arg GetOSBreakdownParams) ([]GetOSBreakdownRow, error) {
-	rows, err := q.db.Query(ctx, getOSBreakdown,
-		arg.LinkID,
+func (q *Queries) GetClicksTimeSeriesSplit(ctx context.Context, arg GetClicksTimeSeriesSplitParams) ([]GetClicksTimeSeriesSplitRow, error) {
+	rows, err := q.db.Query(ctx, getClicksTimeSeriesSplit,
+		arg.Bucket,
+		arg.TimeZone,
+		arg.Dimension,
 		arg.UserID,
+		arg.LinkID,
 		arg.FromTs,
 		arg.ToTs,
-		arg.RowLimit,
+		arg.SeriesLimit,
 	)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []GetOSBreakdownRow
+	var items []GetClicksTimeSeriesSplitRow
 	for rows.Next() {
-		var i GetOSBreakdownRow
-		if err := rows.Scan(&i.Os, &i.Clicks); err != nil {
+		var i GetClicksTimeSeriesSplitRow
+		if err := rows.Scan(
+			&i.Bucket,
+			&i.Key,
+			&i.IsOther,
+			&i.Clicks,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -589,8 +677,11 @@ FROM
     click c
     JOIN link l ON l.id = c.link_id
 WHERE
-    c.link_id = $1
-    AND l.user_id = $2
+    l.user_id = $1
+    AND (
+        $2::bigint IS NULL
+        OR l.id = $2
+    )
     AND c.is_bot = false
     AND c.city IS NOT NULL
     AND c.clicked_at >= $3
@@ -599,17 +690,18 @@ GROUP BY
     c.country_code,
     c.city
 ORDER BY
-    clicks DESC
+    clicks DESC,
+    c.city
 LIMIT
     $5
 `
 
 type GetTopCitiesParams struct {
-	LinkID   int64      `json:"link_id"`
-	UserID   *uuid.UUID `json:"user_id"`
-	FromTs   time.Time  `json:"from_ts"`
-	ToTs     time.Time  `json:"to_ts"`
-	RowLimit int32      `json:"row_limit"`
+	UserID   *uuid.UUID  `json:"user_id"`
+	LinkID   pgtype.Int8 `json:"link_id"`
+	FromTs   time.Time   `json:"from_ts"`
+	ToTs     time.Time   `json:"to_ts"`
+	RowLimit int32       `json:"row_limit"`
 }
 
 type GetTopCitiesRow struct {
@@ -620,8 +712,8 @@ type GetTopCitiesRow struct {
 
 func (q *Queries) GetTopCities(ctx context.Context, arg GetTopCitiesParams) ([]GetTopCitiesRow, error) {
 	rows, err := q.db.Query(ctx, getTopCities,
-		arg.LinkID,
 		arg.UserID,
+		arg.LinkID,
 		arg.FromTs,
 		arg.ToTs,
 		arg.RowLimit,
@@ -634,216 +726,6 @@ func (q *Queries) GetTopCities(ctx context.Context, arg GetTopCitiesParams) ([]G
 	for rows.Next() {
 		var i GetTopCitiesRow
 		if err := rows.Scan(&i.CountryCode, &i.City, &i.Clicks); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const getTopCountries = `-- name: GetTopCountries :many
-SELECT
-    COALESCE(c.country_code, 'XX')::char(2) AS country_code,
-    count(*) AS clicks
-FROM
-    click c
-    JOIN link l ON l.id = c.link_id
-WHERE
-    c.link_id = $1
-    AND l.user_id = $2
-    AND c.is_bot = false
-    AND c.clicked_at >= $3
-    AND c.clicked_at < $4
-GROUP BY
-    1
-ORDER BY
-    clicks DESC
-LIMIT
-    $5
-`
-
-type GetTopCountriesParams struct {
-	LinkID   int64      `json:"link_id"`
-	UserID   *uuid.UUID `json:"user_id"`
-	FromTs   time.Time  `json:"from_ts"`
-	ToTs     time.Time  `json:"to_ts"`
-	RowLimit int32      `json:"row_limit"`
-}
-
-type GetTopCountriesRow struct {
-	CountryCode string `json:"country_code"`
-	Clicks      int64  `json:"clicks"`
-}
-
-func (q *Queries) GetTopCountries(ctx context.Context, arg GetTopCountriesParams) ([]GetTopCountriesRow, error) {
-	rows, err := q.db.Query(ctx, getTopCountries,
-		arg.LinkID,
-		arg.UserID,
-		arg.FromTs,
-		arg.ToTs,
-		arg.RowLimit,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []GetTopCountriesRow
-	for rows.Next() {
-		var i GetTopCountriesRow
-		if err := rows.Scan(&i.CountryCode, &i.Clicks); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const getTopReferrers = `-- name: GetTopReferrers :many
-SELECT
-    COALESCE(c.referrer_domain, 'direct') AS referrer_domain,
-    count(*) AS clicks
-FROM
-    click c
-    JOIN link l ON l.id = c.link_id
-WHERE
-    c.link_id = $1
-    AND l.user_id = $2
-    AND c.is_bot = false
-    AND c.clicked_at >= $3
-    AND c.clicked_at < $4
-GROUP BY
-    1
-ORDER BY
-    clicks DESC
-LIMIT
-    $5
-`
-
-type GetTopReferrersParams struct {
-	LinkID   int64      `json:"link_id"`
-	UserID   *uuid.UUID `json:"user_id"`
-	FromTs   time.Time  `json:"from_ts"`
-	ToTs     time.Time  `json:"to_ts"`
-	RowLimit int32      `json:"row_limit"`
-}
-
-type GetTopReferrersRow struct {
-	ReferrerDomain string `json:"referrer_domain"`
-	Clicks         int64  `json:"clicks"`
-}
-
-func (q *Queries) GetTopReferrers(ctx context.Context, arg GetTopReferrersParams) ([]GetTopReferrersRow, error) {
-	rows, err := q.db.Query(ctx, getTopReferrers,
-		arg.LinkID,
-		arg.UserID,
-		arg.FromTs,
-		arg.ToTs,
-		arg.RowLimit,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []GetTopReferrersRow
-	for rows.Next() {
-		var i GetTopReferrersRow
-		if err := rows.Scan(&i.ReferrerDomain, &i.Clicks); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const getUserClickSummary = `-- name: GetUserClickSummary :one
-SELECT
-    count(*) AS total_clicks,
-    count(DISTINCT c.ip_addr) AS unique_visitors
-FROM
-    click c
-    JOIN link l ON l.id = c.link_id
-WHERE
-    l.user_id = $1
-    AND c.is_bot = false
-    AND c.clicked_at >= $2
-    AND c.clicked_at < $3
-`
-
-type GetUserClickSummaryParams struct {
-	UserID *uuid.UUID `json:"user_id"`
-	FromTs time.Time  `json:"from_ts"`
-	ToTs   time.Time  `json:"to_ts"`
-}
-
-type GetUserClickSummaryRow struct {
-	TotalClicks    int64 `json:"total_clicks"`
-	UniqueVisitors int64 `json:"unique_visitors"`
-}
-
-// =====================================================
-// User-level (dashboard) analytics
-// =====================================================
-func (q *Queries) GetUserClickSummary(ctx context.Context, arg GetUserClickSummaryParams) (GetUserClickSummaryRow, error) {
-	row := q.db.QueryRow(ctx, getUserClickSummary, arg.UserID, arg.FromTs, arg.ToTs)
-	var i GetUserClickSummaryRow
-	err := row.Scan(&i.TotalClicks, &i.UniqueVisitors)
-	return i, err
-}
-
-const getUserClicksTimeSeries = `-- name: GetUserClicksTimeSeries :many
-SELECT
-    date_trunc($2::text, c.clicked_at)::timestamptz AS bucket,
-    count(*) AS clicks
-FROM
-    click c
-    JOIN link l ON l.id = c.link_id
-WHERE
-    l.user_id = $1
-    AND c.is_bot = false
-    AND c.clicked_at >= $3
-    AND c.clicked_at < $4
-GROUP BY
-    1
-ORDER BY
-    1
-`
-
-type GetUserClicksTimeSeriesParams struct {
-	UserID *uuid.UUID `json:"user_id"`
-	Bucket string     `json:"bucket"`
-	FromTs time.Time  `json:"from_ts"`
-	ToTs   time.Time  `json:"to_ts"`
-}
-
-type GetUserClicksTimeSeriesRow struct {
-	Bucket time.Time `json:"bucket"`
-	Clicks int64     `json:"clicks"`
-}
-
-func (q *Queries) GetUserClicksTimeSeries(ctx context.Context, arg GetUserClicksTimeSeriesParams) ([]GetUserClicksTimeSeriesRow, error) {
-	rows, err := q.db.Query(ctx, getUserClicksTimeSeries,
-		arg.UserID,
-		arg.Bucket,
-		arg.FromTs,
-		arg.ToTs,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []GetUserClicksTimeSeriesRow
-	for rows.Next() {
-		var i GetUserClicksTimeSeriesRow
-		if err := rows.Scan(&i.Bucket, &i.Clicks); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

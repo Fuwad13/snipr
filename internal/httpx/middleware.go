@@ -120,15 +120,13 @@ const (
 	// ProxySecretHeader carries the shared secret proving a request came from the trusted frontend.
 	ProxySecretHeader = "X-Proxy-Secret"
 	// ClientIPHeader carries the real visitor IP, set by the trusted frontend.
-	ClientIPHeader = "X-Client-IP"
-	// ClientCountryHeader, ClientRegionHeader and ClientCityHeader carry the visitor's
-	// location, set by the trusted frontend. The city may be percent-encoded.
+	ClientIPHeader      = "X-Client-IP"
 	ClientCountryHeader = "X-Client-Country"
 	ClientRegionHeader  = "X-Client-Region"
-	ClientCityHeader    = "X-Client-City"
+	// ClientCityHeader may be percent-encoded.
+	ClientCityHeader = "X-Client-City"
 )
 
-// Location is where a visitor is, as far as the trusted frontend knows. Fields may be empty.
 type Location struct {
 	CountryCode string
 	Region      string

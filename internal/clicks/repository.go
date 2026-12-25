@@ -30,48 +30,28 @@ func (r *clickRepository) CountClicksByLinkID(ctx context.Context, linkID int64)
 	return r.q.CountClicksByLinkID(ctx, linkID)
 }
 
-func (r *clickRepository) GetLinkClickSummary(ctx context.Context, arg repo.GetLinkClickSummaryParams) (repo.GetLinkClickSummaryRow, error) {
-	return r.q.GetLinkClickSummary(ctx, arg)
+func (r *clickRepository) GetClickSummary(ctx context.Context, arg repo.GetClickSummaryParams) (repo.GetClickSummaryRow, error) {
+	return r.q.GetClickSummary(ctx, arg)
 }
 
 func (r *clickRepository) GetClicksTimeSeries(ctx context.Context, arg repo.GetClicksTimeSeriesParams) ([]repo.GetClicksTimeSeriesRow, error) {
 	return r.q.GetClicksTimeSeries(ctx, arg)
 }
 
-func (r *clickRepository) GetTopReferrers(ctx context.Context, arg repo.GetTopReferrersParams) ([]repo.GetTopReferrersRow, error) {
-	return r.q.GetTopReferrers(ctx, arg)
+func (r *clickRepository) GetClicksTimeSeriesSplit(ctx context.Context, arg repo.GetClicksTimeSeriesSplitParams) ([]repo.GetClicksTimeSeriesSplitRow, error) {
+	return r.q.GetClicksTimeSeriesSplit(ctx, arg)
 }
 
-func (r *clickRepository) GetTopCountries(ctx context.Context, arg repo.GetTopCountriesParams) ([]repo.GetTopCountriesRow, error) {
-	return r.q.GetTopCountries(ctx, arg)
+func (r *clickRepository) GetClicksByHour(ctx context.Context, arg repo.GetClicksByHourParams) ([]repo.GetClicksByHourRow, error) {
+	return r.q.GetClicksByHour(ctx, arg)
+}
+
+func (r *clickRepository) GetClickBreakdown(ctx context.Context, arg repo.GetClickBreakdownParams) ([]repo.GetClickBreakdownRow, error) {
+	return r.q.GetClickBreakdown(ctx, arg)
 }
 
 func (r *clickRepository) GetTopCities(ctx context.Context, arg repo.GetTopCitiesParams) ([]repo.GetTopCitiesRow, error) {
 	return r.q.GetTopCities(ctx, arg)
-}
-
-func (r *clickRepository) GetDeviceBreakdown(ctx context.Context, arg repo.GetDeviceBreakdownParams) ([]repo.GetDeviceBreakdownRow, error) {
-	return r.q.GetDeviceBreakdown(ctx, arg)
-}
-
-func (r *clickRepository) GetBrowserBreakdown(ctx context.Context, arg repo.GetBrowserBreakdownParams) ([]repo.GetBrowserBreakdownRow, error) {
-	return r.q.GetBrowserBreakdown(ctx, arg)
-}
-
-func (r *clickRepository) GetOSBreakdown(ctx context.Context, arg repo.GetOSBreakdownParams) ([]repo.GetOSBreakdownRow, error) {
-	return r.q.GetOSBreakdown(ctx, arg)
-}
-
-func (r *clickRepository) GetBotClickCount(ctx context.Context, arg repo.GetBotClickCountParams) (repo.GetBotClickCountRow, error) {
-	return r.q.GetBotClickCount(ctx, arg)
-}
-
-func (r *clickRepository) GetUserClickSummary(ctx context.Context, arg repo.GetUserClickSummaryParams) (repo.GetUserClickSummaryRow, error) {
-	return r.q.GetUserClickSummary(ctx, arg)
-}
-
-func (r *clickRepository) GetUserClicksTimeSeries(ctx context.Context, arg repo.GetUserClicksTimeSeriesParams) ([]repo.GetUserClicksTimeSeriesRow, error) {
-	return r.q.GetUserClicksTimeSeries(ctx, arg)
 }
 
 func (r *clickRepository) GetUserTopLinks(ctx context.Context, arg repo.GetUserTopLinksParams) ([]repo.GetUserTopLinksRow, error) {

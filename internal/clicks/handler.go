@@ -100,7 +100,7 @@ func (h *ClickHandler) GetLinkClicks(w http.ResponseWriter, r *http.Request) {
 // GetLinkAnalytics godoc
 //
 //	@Summary		Get analytics for a link
-//	@Description	Get summary, time series, referrers, geo, and device/browser/OS breakdowns for a link owned by the authenticated user
+//	@Description	Get summary, time series, clicks by weekday and hour, referrers, geo, and device/browser/OS breakdowns for a link owned by the authenticated user. Buckets without clicks are included, up to 2000 buckets.
 //	@Tags			clicks
 //	@Produce		json
 //	@Param			id			path	int		true	"Link ID"
@@ -108,6 +108,9 @@ func (h *ClickHandler) GetLinkClicks(w http.ResponseWriter, r *http.Request) {
 //	@Param			to			query	string	false	"End timestamp (RFC3339, default now)"
 //	@Param			bucket		query	string	false	"Time series bucket: hour, day, week, or month (default day)"
 //	@Param			row_limit	query	int		false	"Max rows per breakdown (default 10, max 100)"
+//	@Param			tz			query	string	false	"IANA time zone for buckets, weekdays and hours (default UTC)"
+//	@Param			compare		query	string	false	"Set to previous to add the period of the same length just before"
+//	@Param			split		query	string	false	"Break the time series down by source, country, device, browser, os, link, or kind (people and bots)"
 //	@Security		BearerAuth
 //	@Success		200	{object}	LinkAnalyticsResponse
 //	@Failure		400	{object}	jsonx.ErrorResponse
@@ -127,12 +130,12 @@ func (h *ClickHandler) GetLinkAnalytics(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	from, to, bucket, rowLimit, ok := parseAnalyticsQuery(w, r)
+	query, ok := parseAnalyticsQuery(w, r)
 	if !ok {
 		return
 	}
 
-	analytics, err := h.service.GetLinkAnalytics(r.Context(), linkID, user.ID, from, to, bucket, rowLimit)
+	analytics, err := h.service.GetLinkAnalytics(r.Context(), linkID, user.ID, query)
 	if err != nil {
 		h.handleError(w, r, err)
 		return
@@ -147,13 +150,16 @@ func (h *ClickHandler) GetLinkAnalytics(w http.ResponseWriter, r *http.Request) 
 // GetUserAnalytics godoc
 //
 //	@Summary		Get dashboard analytics for the authenticated user
-//	@Description	Get click summary, time series, and top performing links across all links owned by the authenticated user
+//	@Description	Get the same analytics as for a single link, across all links owned by the authenticated user, plus the top performing links
 //	@Tags			clicks
 //	@Produce		json
 //	@Param			from		query	string	false	"Start timestamp (RFC3339, default 30 days ago)"
 //	@Param			to			query	string	false	"End timestamp (RFC3339, default now)"
 //	@Param			bucket		query	string	false	"Time series bucket: hour, day, week, or month (default day)"
-//	@Param			row_limit	query	int		false	"Max top links to return (default 10, max 100)"
+//	@Param			row_limit	query	int		false	"Max rows per breakdown and top links (default 10, max 100)"
+//	@Param			tz			query	string	false	"IANA time zone for buckets, weekdays and hours (default UTC)"
+//	@Param			compare		query	string	false	"Set to previous to add the period of the same length just before"
+//	@Param			split		query	string	false	"Break the time series down by source, country, device, browser, os, link, or kind (people and bots)"
 //	@Security		BearerAuth
 //	@Success		200	{object}	UserAnalyticsResponse
 //	@Failure		400	{object}	jsonx.ErrorResponse
@@ -167,12 +173,12 @@ func (h *ClickHandler) GetUserAnalytics(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	from, to, bucket, rowLimit, ok := parseAnalyticsQuery(w, r)
+	query, ok := parseAnalyticsQuery(w, r)
 	if !ok {
 		return
 	}
 
-	analytics, err := h.service.GetUserAnalytics(r.Context(), user.ID, from, to, bucket, rowLimit)
+	analytics, err := h.service.GetUserAnalytics(r.Context(), user.ID, query)
 	if err != nil {
 		h.handleError(w, r, err)
 		return
@@ -194,46 +200,68 @@ func parseLinkID(w http.ResponseWriter, r *http.Request) (int64, bool) {
 	return id, true
 }
 
-func parseAnalyticsQuery(w http.ResponseWriter, r *http.Request) (from, to time.Time, bucket string, rowLimit int32, ok bool) {
+func parseAnalyticsQuery(w http.ResponseWriter, r *http.Request) (AnalyticsQuery, bool) {
 	q := r.URL.Query()
-	now := time.Now().UTC()
+	badRequest := func(message string) (AnalyticsQuery, bool) {
+		_ = jsonx.WriteError(w, http.StatusBadRequest, message)
+		return AnalyticsQuery{}, false
+	}
 
-	to = now
+	query := AnalyticsQuery{
+		To:       time.Now().UTC(),
+		Bucket:   DefaultBucket,
+		RowLimit: DefaultBreakdownLimit,
+		Split:    q.Get("split"),
+	}
+
 	if v := q.Get("to"); v != "" {
 		parsed, err := time.Parse(time.RFC3339, v)
 		if err != nil {
-			_ = jsonx.WriteError(w, http.StatusBadRequest, "invalid to query parameter (expected RFC3339)")
-			return time.Time{}, time.Time{}, "", 0, false
+			return badRequest("invalid to query parameter (expected RFC3339)")
 		}
-		to = parsed.UTC()
+		query.To = parsed.UTC()
 	}
 
-	from = to.Add(-DefaultAnalyticsWindow)
+	query.From = query.To.Add(-DefaultAnalyticsWindow)
 	if v := q.Get("from"); v != "" {
 		parsed, err := time.Parse(time.RFC3339, v)
 		if err != nil {
-			_ = jsonx.WriteError(w, http.StatusBadRequest, "invalid from query parameter (expected RFC3339)")
-			return time.Time{}, time.Time{}, "", 0, false
+			return badRequest("invalid from query parameter (expected RFC3339)")
 		}
-		from = parsed.UTC()
+		query.From = parsed.UTC()
 	}
 
-	bucket = DefaultBucket
 	if v := q.Get("bucket"); v != "" {
-		bucket = v
+		query.Bucket = v
 	}
 
-	rowLimit = DefaultBreakdownLimit
 	if v := q.Get("row_limit"); v != "" {
 		parsed, err := strconv.ParseInt(v, 10, 32)
 		if err != nil || parsed <= 0 {
-			_ = jsonx.WriteError(w, http.StatusBadRequest, "invalid row_limit query parameter")
-			return time.Time{}, time.Time{}, "", 0, false
+			return badRequest("invalid row_limit query parameter")
 		}
-		rowLimit = min(int32(parsed), MaxBreakdownLimit)
+		query.RowLimit = min(int32(parsed), MaxBreakdownLimit)
 	}
 
-	return from, to, bucket, rowLimit, true
+	timeZone := DefaultTimeZone
+	if v := q.Get("tz"); v != "" {
+		timeZone = v
+	}
+	location, err := time.LoadLocation(timeZone)
+	if err != nil || location == time.Local {
+		return badRequest(ErrInvalidTimeZone.Error())
+	}
+	query.Location = location
+
+	switch q.Get("compare") {
+	case "":
+	case "previous":
+		query.Compare = true
+	default:
+		return badRequest("invalid compare query parameter (expected previous)")
+	}
+
+	return query, true
 }
 
 func (h *ClickHandler) handleError(w http.ResponseWriter, r *http.Request, err error) {
@@ -241,7 +269,8 @@ func (h *ClickHandler) handleError(w http.ResponseWriter, r *http.Request, err e
 	case errors.Is(err, ErrLinkNotFound):
 		_ = jsonx.WriteError(w, http.StatusNotFound, "link not found")
 
-	case errors.Is(err, ErrInvalidTimeRange), errors.Is(err, ErrInvalidBucket):
+	case errors.Is(err, ErrInvalidTimeRange), errors.Is(err, ErrInvalidBucket), errors.Is(err, ErrInvalidSplit),
+		errors.Is(err, ErrInvalidTimeZone), errors.Is(err, ErrTooManyBuckets):
 		_ = jsonx.WriteError(w, http.StatusBadRequest, err.Error())
 
 	default:

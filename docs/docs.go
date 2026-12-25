@@ -30,7 +30,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Get click summary, time series, and top performing links across all links owned by the authenticated user",
+                "description": "Get the same analytics as for a single link, across all links owned by the authenticated user, plus the top performing links",
                 "produces": [
                     "application/json"
                 ],
@@ -59,8 +59,26 @@ const docTemplate = `{
                     },
                     {
                         "type": "integer",
-                        "description": "Max top links to return (default 10, max 100)",
+                        "description": "Max rows per breakdown and top links (default 10, max 100)",
                         "name": "row_limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "IANA time zone for buckets, weekdays and hours (default UTC)",
+                        "name": "tz",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Set to previous to add the period of the same length just before",
+                        "name": "compare",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Break the time series down by source, country, device, browser, os, link, or kind (people and bots)",
+                        "name": "split",
                         "in": "query"
                     }
                 ],
@@ -414,7 +432,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Get summary, time series, referrers, geo, and device/browser/OS breakdowns for a link owned by the authenticated user",
+                "description": "Get summary, time series, clicks by weekday and hour, referrers, geo, and device/browser/OS breakdowns for a link owned by the authenticated user. Buckets without clicks are included, up to 2000 buckets.",
                 "produces": [
                     "application/json"
                 ],
@@ -452,6 +470,24 @@ const docTemplate = `{
                         "type": "integer",
                         "description": "Max rows per breakdown (default 10, max 100)",
                         "name": "row_limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "IANA time zone for buckets, weekdays and hours (default UTC)",
+                        "name": "tz",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Set to previous to add the period of the same length just before",
+                        "name": "compare",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Break the time series down by source, country, device, browser, os, link, or kind (people and bots)",
+                        "name": "split",
                         "in": "query"
                     }
                 ],
@@ -899,6 +935,29 @@ const docTemplate = `{
                 }
             }
         },
+        "clicks.ClickSummaryResponse": {
+            "type": "object",
+            "properties": {
+                "bot_clicks": {
+                    "type": "integer"
+                },
+                "first_click_at": {
+                    "type": "string"
+                },
+                "human_clicks": {
+                    "type": "integer"
+                },
+                "last_click_at": {
+                    "type": "string"
+                },
+                "total_clicks": {
+                    "type": "integer"
+                },
+                "unique_visitors": {
+                    "type": "integer"
+                }
+            }
+        },
         "clicks.CountryStatResponse": {
             "type": "object",
             "properties": {
@@ -921,6 +980,21 @@ const docTemplate = `{
                 }
             }
         },
+        "clicks.HourStatResponse": {
+            "type": "object",
+            "properties": {
+                "clicks": {
+                    "type": "integer"
+                },
+                "hour": {
+                    "type": "integer"
+                },
+                "weekday": {
+                    "description": "1 (Monday) to 7 (Sunday)",
+                    "type": "integer"
+                }
+            }
+        },
         "clicks.LinkAnalyticsResponse": {
             "type": "object",
             "properties": {
@@ -932,6 +1006,12 @@ const docTemplate = `{
                 },
                 "bucket": {
                     "type": "string"
+                },
+                "by_hour": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/clicks.HourStatResponse"
+                    }
                 },
                 "cities": {
                     "type": "array",
@@ -963,14 +1043,20 @@ const docTemplate = `{
                         "$ref": "#/definitions/clicks.OSStatResponse"
                     }
                 },
+                "previous": {
+                    "$ref": "#/definitions/clicks.PreviousPeriodResponse"
+                },
                 "referrers": {
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/clicks.ReferrerStatResponse"
                     }
                 },
+                "split": {
+                    "$ref": "#/definitions/clicks.SplitResponse"
+                },
                 "summary": {
-                    "$ref": "#/definitions/clicks.LinkClickSummaryResponse"
+                    "$ref": "#/definitions/clicks.ClickSummaryResponse"
                 },
                 "time_series": {
                     "type": "array",
@@ -978,31 +1064,11 @@ const docTemplate = `{
                         "$ref": "#/definitions/clicks.TimeSeriesPointResponse"
                     }
                 },
+                "time_zone": {
+                    "type": "string"
+                },
                 "to": {
                     "type": "string"
-                }
-            }
-        },
-        "clicks.LinkClickSummaryResponse": {
-            "type": "object",
-            "properties": {
-                "bot_clicks": {
-                    "type": "integer"
-                },
-                "first_click_at": {
-                    "type": "string"
-                },
-                "human_clicks": {
-                    "type": "integer"
-                },
-                "last_click_at": {
-                    "type": "string"
-                },
-                "total_clicks": {
-                    "type": "integer"
-                },
-                "unique_visitors": {
-                    "type": "integer"
                 }
             }
         },
@@ -1037,6 +1103,27 @@ const docTemplate = `{
                 }
             }
         },
+        "clicks.PreviousPeriodResponse": {
+            "type": "object",
+            "properties": {
+                "from": {
+                    "type": "string"
+                },
+                "summary": {
+                    "$ref": "#/definitions/clicks.ClickSummaryResponse"
+                },
+                "time_series": {
+                    "description": "Shifted onto the current period's buckets",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/clicks.TimeSeriesPointResponse"
+                    }
+                },
+                "to": {
+                    "type": "string"
+                }
+            }
+        },
         "clicks.ReferrerStatResponse": {
             "type": "object",
             "properties": {
@@ -1045,6 +1132,40 @@ const docTemplate = `{
                 },
                 "referrer_domain": {
                     "type": "string"
+                }
+            }
+        },
+        "clicks.SplitResponse": {
+            "type": "object",
+            "properties": {
+                "by": {
+                    "type": "string"
+                },
+                "series": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/clicks.SplitSeriesResponse"
+                    }
+                }
+            }
+        },
+        "clicks.SplitSeriesResponse": {
+            "type": "object",
+            "properties": {
+                "clicks": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                },
+                "is_other": {
+                    "type": "boolean"
+                },
+                "key": {
+                    "type": "string"
+                },
+                "total": {
+                    "type": "integer"
                 }
             }
         },
@@ -1065,20 +1186,71 @@ const docTemplate = `{
         "clicks.UserAnalyticsResponse": {
             "type": "object",
             "properties": {
+                "browsers": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/clicks.BrowserStatResponse"
+                    }
+                },
                 "bucket": {
                     "type": "string"
+                },
+                "by_hour": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/clicks.HourStatResponse"
+                    }
+                },
+                "cities": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/clicks.CityStatResponse"
+                    }
+                },
+                "countries": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/clicks.CountryStatResponse"
+                    }
+                },
+                "devices": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/clicks.DeviceStatResponse"
+                    }
                 },
                 "from": {
                     "type": "string"
                 },
+                "os": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/clicks.OSStatResponse"
+                    }
+                },
+                "previous": {
+                    "$ref": "#/definitions/clicks.PreviousPeriodResponse"
+                },
+                "referrers": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/clicks.ReferrerStatResponse"
+                    }
+                },
+                "split": {
+                    "$ref": "#/definitions/clicks.SplitResponse"
+                },
                 "summary": {
-                    "$ref": "#/definitions/clicks.UserClickSummaryResponse"
+                    "$ref": "#/definitions/clicks.ClickSummaryResponse"
                 },
                 "time_series": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/clicks.UserTimeSeriesPointResponse"
+                        "$ref": "#/definitions/clicks.TimeSeriesPointResponse"
                     }
+                },
+                "time_zone": {
+                    "type": "string"
                 },
                 "to": {
                     "type": "string"
@@ -1088,28 +1260,6 @@ const docTemplate = `{
                     "items": {
                         "$ref": "#/definitions/clicks.UserTopLinkResponse"
                     }
-                }
-            }
-        },
-        "clicks.UserClickSummaryResponse": {
-            "type": "object",
-            "properties": {
-                "total_clicks": {
-                    "type": "integer"
-                },
-                "unique_visitors": {
-                    "type": "integer"
-                }
-            }
-        },
-        "clicks.UserTimeSeriesPointResponse": {
-            "type": "object",
-            "properties": {
-                "bucket": {
-                    "type": "string"
-                },
-                "clicks": {
-                    "type": "integer"
                 }
             }
         },

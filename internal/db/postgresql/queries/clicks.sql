@@ -92,7 +92,8 @@ WHERE
     c.link_id = $1
     AND l.user_id = $2
 ORDER BY
-    c.clicked_at DESC
+    c.clicked_at DESC,
+    c.id DESC
 LIMIT
     $3
 OFFSET
@@ -104,40 +105,71 @@ SELECT
 FROM
     click
 WHERE
-    link_id = $1
-    AND is_bot = false;
+    link_id = $1;
 
 -- =====================================================
--- Analytics (all scoped by link + time range, bots excluded)
+-- Analytics (scoped by user + time range, and by link when link_id is set)
 -- =====================================================
--- name: GetLinkClickSummary :one
+-- name: GetClickSummary :one
 SELECT
-    count(*) AS total_clicks,
-    count(DISTINCT c.ip_addr) AS unique_visitors,
-    COALESCE(min(c.clicked_at), '0001-01-01 00:00:00+00'::timestamptz)::timestamptz AS first_click_at,
-    COALESCE(max(c.clicked_at), '0001-01-01 00:00:00+00'::timestamptz)::timestamptz AS last_click_at
+    count(*) FILTER (
+        WHERE
+            NOT c.is_bot
+    ) AS total_clicks,
+    count(DISTINCT c.ip_addr) FILTER (
+        WHERE
+            NOT c.is_bot
+    ) AS unique_visitors,
+    count(*) FILTER (
+        WHERE
+            c.is_bot
+    ) AS bot_clicks,
+    COALESCE(
+        min(c.clicked_at) FILTER (
+            WHERE
+                NOT c.is_bot
+        ),
+        '0001-01-01 00:00:00+00'::timestamptz
+    )::timestamptz AS first_click_at,
+    COALESCE(
+        max(c.clicked_at) FILTER (
+            WHERE
+                NOT c.is_bot
+        ),
+        '0001-01-01 00:00:00+00'::timestamptz
+    )::timestamptz AS last_click_at
 FROM
     click c
     JOIN link l ON l.id = c.link_id
 WHERE
-    c.link_id = $1
-    AND l.user_id = $2
-    AND c.is_bot = false
+    l.user_id = sqlc.arg ('user_id')
+    AND (
+        sqlc.narg ('link_id')::bigint IS NULL
+        OR l.id = sqlc.narg ('link_id')
+    )
     AND c.clicked_at >= sqlc.arg ('from_ts')
     AND c.clicked_at < sqlc.arg ('to_ts');
 
 -- name: GetClicksTimeSeries :many
 -- bucket: 'hour' | 'day' | 'week' | 'month'
+-- shift_seconds moves clicks forward, to lay an earlier period over the current buckets
 SELECT
-    date_trunc(sqlc.arg ('bucket')::text, c.clicked_at)::timestamptz AS bucket,
+    date_trunc(
+        sqlc.arg ('bucket')::text,
+        c.clicked_at + make_interval(secs => sqlc.arg ('shift_seconds')::float8),
+        sqlc.arg ('time_zone')::text
+    )::timestamptz AS bucket,
     count(*) AS clicks,
     count(DISTINCT c.ip_addr) AS unique_visitors
 FROM
     click c
     JOIN link l ON l.id = c.link_id
 WHERE
-    c.link_id = $1
-    AND l.user_id = $2
+    l.user_id = sqlc.arg ('user_id')
+    AND (
+        sqlc.narg ('link_id')::bigint IS NULL
+        OR l.id = sqlc.narg ('link_id')
+    )
     AND c.is_bot = false
     AND c.clicked_at >= sqlc.arg ('from_ts')
     AND c.clicked_at < sqlc.arg ('to_ts')
@@ -146,43 +178,137 @@ GROUP BY
 ORDER BY
     1;
 
--- name: GetTopReferrers :many
+-- name: GetClicksTimeSeriesSplit :many
+WITH
+    scoped AS (
+        SELECT
+            c.clicked_at,
+            (
+                CASE sqlc.arg ('dimension')::text
+                    WHEN 'source' THEN COALESCE(c.referrer_domain, 'direct')
+                    WHEN 'country' THEN COALESCE(c.country_code, 'XX')
+                    WHEN 'device' THEN c.device::text
+                    WHEN 'browser' THEN COALESCE(c.browser, 'Unknown')
+                    WHEN 'os' THEN COALESCE(c.os, 'Unknown')
+                    WHEN 'link' THEN l.short_code
+                    WHEN 'kind' THEN CASE
+                        WHEN c.is_bot THEN 'bot'
+                        ELSE 'human'
+                    END
+                    ELSE ''
+                END
+            )::text AS key
+        FROM
+            click c
+            JOIN link l ON l.id = c.link_id
+        WHERE
+            l.user_id = sqlc.arg ('user_id')
+            AND (
+                sqlc.narg ('link_id')::bigint IS NULL
+                OR l.id = sqlc.narg ('link_id')
+            )
+            AND (
+                c.is_bot = false
+                OR sqlc.arg ('dimension')::text = 'kind'
+            )
+            AND c.clicked_at >= sqlc.arg ('from_ts')
+            AND c.clicked_at < sqlc.arg ('to_ts')
+    ),
+    top AS (
+        SELECT
+            scoped.key,
+            count(*) AS clicks
+        FROM
+            scoped
+        GROUP BY
+            scoped.key
+        ORDER BY
+            clicks DESC,
+            scoped.key
+        LIMIT
+            sqlc.arg ('series_limit')
+    )
 SELECT
-    COALESCE(c.referrer_domain, 'direct') AS referrer_domain,
+    date_trunc(
+        sqlc.arg ('bucket')::text,
+        s.clicked_at,
+        sqlc.arg ('time_zone')::text
+    )::timestamptz AS bucket,
+    COALESCE(t.key, '')::text AS key,
+    (t.key IS NULL)::boolean AS is_other,
     count(*) AS clicks
 FROM
-    click c
-    JOIN link l ON l.id = c.link_id
-WHERE
-    c.link_id = $1
-    AND l.user_id = $2
-    AND c.is_bot = false
-    AND c.clicked_at >= sqlc.arg ('from_ts')
-    AND c.clicked_at < sqlc.arg ('to_ts')
+    scoped s
+    LEFT JOIN top t ON t.key = s.key
 GROUP BY
-    1
+    1,
+    2,
+    3
 ORDER BY
-    clicks DESC
-LIMIT
-    sqlc.arg ('row_limit');
+    1;
 
--- name: GetTopCountries :many
+-- name: GetClicksByHour :many
 SELECT
-    COALESCE(c.country_code, 'XX')::char(2) AS country_code,
+    extract(
+        isodow
+        FROM
+            c.clicked_at AT TIME ZONE sqlc.arg ('time_zone')::text
+    )::int AS weekday,
+    extract(
+        HOUR
+        FROM
+            c.clicked_at AT TIME ZONE sqlc.arg ('time_zone')::text
+    )::int AS hour,
     count(*) AS clicks
 FROM
     click c
     JOIN link l ON l.id = c.link_id
 WHERE
-    c.link_id = $1
-    AND l.user_id = $2
+    l.user_id = sqlc.arg ('user_id')
+    AND (
+        sqlc.narg ('link_id')::bigint IS NULL
+        OR l.id = sqlc.narg ('link_id')
+    )
+    AND c.is_bot = false
+    AND c.clicked_at >= sqlc.arg ('from_ts')
+    AND c.clicked_at < sqlc.arg ('to_ts')
+GROUP BY
+    1,
+    2
+ORDER BY
+    1,
+    2;
+
+-- name: GetClickBreakdown :many
+SELECT
+    (
+        CASE sqlc.arg ('dimension')::text
+            WHEN 'source' THEN COALESCE(c.referrer_domain, 'direct')
+            WHEN 'country' THEN COALESCE(c.country_code, 'XX')
+            WHEN 'device' THEN c.device::text
+            WHEN 'browser' THEN COALESCE(c.browser, 'Unknown')
+            WHEN 'os' THEN COALESCE(c.os, 'Unknown')
+            ELSE ''
+        END
+    )::text AS key,
+    count(*) AS clicks
+FROM
+    click c
+    JOIN link l ON l.id = c.link_id
+WHERE
+    l.user_id = sqlc.arg ('user_id')
+    AND (
+        sqlc.narg ('link_id')::bigint IS NULL
+        OR l.id = sqlc.narg ('link_id')
+    )
     AND c.is_bot = false
     AND c.clicked_at >= sqlc.arg ('from_ts')
     AND c.clicked_at < sqlc.arg ('to_ts')
 GROUP BY
     1
 ORDER BY
-    clicks DESC
+    clicks DESC,
+    1
 LIMIT
     sqlc.arg ('row_limit');
 
@@ -195,8 +321,11 @@ FROM
     click c
     JOIN link l ON l.id = c.link_id
 WHERE
-    c.link_id = $1
-    AND l.user_id = $2
+    l.user_id = sqlc.arg ('user_id')
+    AND (
+        sqlc.narg ('link_id')::bigint IS NULL
+        OR l.id = sqlc.narg ('link_id')
+    )
     AND c.is_bot = false
     AND c.city IS NOT NULL
     AND c.clicked_at >= sqlc.arg ('from_ts')
@@ -205,119 +334,10 @@ GROUP BY
     c.country_code,
     c.city
 ORDER BY
-    clicks DESC
+    clicks DESC,
+    c.city
 LIMIT
     sqlc.arg ('row_limit');
-
--- name: GetDeviceBreakdown :many
-SELECT
-    c.device,
-    count(*) AS clicks
-FROM
-    click c
-    JOIN link l ON l.id = c.link_id
-WHERE
-    c.link_id = $1
-    AND l.user_id = $2
-    AND c.is_bot = false
-    AND c.clicked_at >= sqlc.arg ('from_ts')
-    AND c.clicked_at < sqlc.arg ('to_ts')
-GROUP BY
-    c.device
-ORDER BY
-    clicks DESC;
-
--- name: GetBrowserBreakdown :many
-SELECT
-    COALESCE(c.browser, 'Unknown') AS browser,
-    count(*) AS clicks
-FROM
-    click c
-    JOIN link l ON l.id = c.link_id
-WHERE
-    c.link_id = $1
-    AND l.user_id = $2
-    AND c.is_bot = false
-    AND c.clicked_at >= sqlc.arg ('from_ts')
-    AND c.clicked_at < sqlc.arg ('to_ts')
-GROUP BY
-    1
-ORDER BY
-    clicks DESC
-LIMIT
-    sqlc.arg ('row_limit');
-
--- name: GetOSBreakdown :many
-SELECT
-    COALESCE(c.os, 'Unknown') AS os,
-    count(*) AS clicks
-FROM
-    click c
-    JOIN link l ON l.id = c.link_id
-WHERE
-    c.link_id = $1
-    AND l.user_id = $2
-    AND c.is_bot = false
-    AND c.clicked_at >= sqlc.arg ('from_ts')
-    AND c.clicked_at < sqlc.arg ('to_ts')
-GROUP BY
-    1
-ORDER BY
-    clicks DESC
-LIMIT
-    sqlc.arg ('row_limit');
-
--- name: GetBotClickCount :one
-SELECT
-    count(*) FILTER (
-        WHERE
-            c.is_bot
-    ) AS bot_clicks,
-    count(*) FILTER (
-        WHERE
-            NOT c.is_bot
-    ) AS human_clicks
-FROM
-    click c
-    JOIN link l ON l.id = c.link_id
-WHERE
-    c.link_id = $1
-    AND l.user_id = $2
-    AND c.clicked_at >= sqlc.arg ('from_ts')
-    AND c.clicked_at < sqlc.arg ('to_ts');
-
--- =====================================================
--- User-level (dashboard) analytics
--- =====================================================
--- name: GetUserClickSummary :one
-SELECT
-    count(*) AS total_clicks,
-    count(DISTINCT c.ip_addr) AS unique_visitors
-FROM
-    click c
-    JOIN link l ON l.id = c.link_id
-WHERE
-    l.user_id = $1
-    AND c.is_bot = false
-    AND c.clicked_at >= sqlc.arg ('from_ts')
-    AND c.clicked_at < sqlc.arg ('to_ts');
-
--- name: GetUserClicksTimeSeries :many
-SELECT
-    date_trunc(sqlc.arg ('bucket')::text, c.clicked_at)::timestamptz AS bucket,
-    count(*) AS clicks
-FROM
-    click c
-    JOIN link l ON l.id = c.link_id
-WHERE
-    l.user_id = $1
-    AND c.is_bot = false
-    AND c.clicked_at >= sqlc.arg ('from_ts')
-    AND c.clicked_at < sqlc.arg ('to_ts')
-GROUP BY
-    1
-ORDER BY
-    1;
 
 -- name: GetUserTopLinks :many
 SELECT

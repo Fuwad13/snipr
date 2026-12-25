@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"time"
+	_ "time/tzdata"
 
 	"github.com/Fuwad13/snipr/internal/auth"
 	"github.com/Fuwad13/snipr/internal/config"

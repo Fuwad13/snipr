@@ -98,6 +98,21 @@ definitions:
       user_agent:
         type: string
     type: object
+  clicks.ClickSummaryResponse:
+    properties:
+      bot_clicks:
+        type: integer
+      first_click_at:
+        type: string
+      human_clicks:
+        type: integer
+      last_click_at:
+        type: string
+      total_clicks:
+        type: integer
+      unique_visitors:
+        type: integer
+    type: object
   clicks.CountryStatResponse:
     properties:
       clicks:
@@ -112,6 +127,16 @@ definitions:
       device:
         type: string
     type: object
+  clicks.HourStatResponse:
+    properties:
+      clicks:
+        type: integer
+      hour:
+        type: integer
+      weekday:
+        description: 1 (Monday) to 7 (Sunday)
+        type: integer
+    type: object
   clicks.LinkAnalyticsResponse:
     properties:
       browsers:
@@ -120,6 +145,10 @@ definitions:
         type: array
       bucket:
         type: string
+      by_hour:
+        items:
+          $ref: '#/definitions/clicks.HourStatResponse'
+        type: array
       cities:
         items:
           $ref: '#/definitions/clicks.CityStatResponse'
@@ -140,33 +169,24 @@ definitions:
         items:
           $ref: '#/definitions/clicks.OSStatResponse'
         type: array
+      previous:
+        $ref: '#/definitions/clicks.PreviousPeriodResponse'
       referrers:
         items:
           $ref: '#/definitions/clicks.ReferrerStatResponse'
         type: array
+      split:
+        $ref: '#/definitions/clicks.SplitResponse'
       summary:
-        $ref: '#/definitions/clicks.LinkClickSummaryResponse'
+        $ref: '#/definitions/clicks.ClickSummaryResponse'
       time_series:
         items:
           $ref: '#/definitions/clicks.TimeSeriesPointResponse'
         type: array
+      time_zone:
+        type: string
       to:
         type: string
-    type: object
-  clicks.LinkClickSummaryResponse:
-    properties:
-      bot_clicks:
-        type: integer
-      first_click_at:
-        type: string
-      human_clicks:
-        type: integer
-      last_click_at:
-        type: string
-      total_clicks:
-        type: integer
-      unique_visitors:
-        type: integer
     type: object
   clicks.OSStatResponse:
     properties:
@@ -188,12 +208,48 @@ definitions:
       total:
         type: integer
     type: object
+  clicks.PreviousPeriodResponse:
+    properties:
+      from:
+        type: string
+      summary:
+        $ref: '#/definitions/clicks.ClickSummaryResponse'
+      time_series:
+        description: Shifted onto the current period's buckets
+        items:
+          $ref: '#/definitions/clicks.TimeSeriesPointResponse'
+        type: array
+      to:
+        type: string
+    type: object
   clicks.ReferrerStatResponse:
     properties:
       clicks:
         type: integer
       referrer_domain:
         type: string
+    type: object
+  clicks.SplitResponse:
+    properties:
+      by:
+        type: string
+      series:
+        items:
+          $ref: '#/definitions/clicks.SplitSeriesResponse'
+        type: array
+    type: object
+  clicks.SplitSeriesResponse:
+    properties:
+      clicks:
+        items:
+          type: integer
+        type: array
+      is_other:
+        type: boolean
+      key:
+        type: string
+      total:
+        type: integer
     type: object
   clicks.TimeSeriesPointResponse:
     properties:
@@ -206,36 +262,56 @@ definitions:
     type: object
   clicks.UserAnalyticsResponse:
     properties:
+      browsers:
+        items:
+          $ref: '#/definitions/clicks.BrowserStatResponse'
+        type: array
       bucket:
         type: string
+      by_hour:
+        items:
+          $ref: '#/definitions/clicks.HourStatResponse'
+        type: array
+      cities:
+        items:
+          $ref: '#/definitions/clicks.CityStatResponse'
+        type: array
+      countries:
+        items:
+          $ref: '#/definitions/clicks.CountryStatResponse'
+        type: array
+      devices:
+        items:
+          $ref: '#/definitions/clicks.DeviceStatResponse'
+        type: array
       from:
         type: string
+      os:
+        items:
+          $ref: '#/definitions/clicks.OSStatResponse'
+        type: array
+      previous:
+        $ref: '#/definitions/clicks.PreviousPeriodResponse'
+      referrers:
+        items:
+          $ref: '#/definitions/clicks.ReferrerStatResponse'
+        type: array
+      split:
+        $ref: '#/definitions/clicks.SplitResponse'
       summary:
-        $ref: '#/definitions/clicks.UserClickSummaryResponse'
+        $ref: '#/definitions/clicks.ClickSummaryResponse'
       time_series:
         items:
-          $ref: '#/definitions/clicks.UserTimeSeriesPointResponse'
+          $ref: '#/definitions/clicks.TimeSeriesPointResponse'
         type: array
+      time_zone:
+        type: string
       to:
         type: string
       top_links:
         items:
           $ref: '#/definitions/clicks.UserTopLinkResponse'
         type: array
-    type: object
-  clicks.UserClickSummaryResponse:
-    properties:
-      total_clicks:
-        type: integer
-      unique_visitors:
-        type: integer
-    type: object
-  clicks.UserTimeSeriesPointResponse:
-    properties:
-      bucket:
-        type: string
-      clicks:
-        type: integer
     type: object
   clicks.UserTopLinkResponse:
     properties:
@@ -362,8 +438,8 @@ info:
 paths:
   /analytics:
     get:
-      description: Get click summary, time series, and top performing links across
-        all links owned by the authenticated user
+      description: Get the same analytics as for a single link, across all links owned
+        by the authenticated user, plus the top performing links
       parameters:
       - description: Start timestamp (RFC3339, default 30 days ago)
         in: query
@@ -377,10 +453,23 @@ paths:
         in: query
         name: bucket
         type: string
-      - description: Max top links to return (default 10, max 100)
+      - description: Max rows per breakdown and top links (default 10, max 100)
         in: query
         name: row_limit
         type: integer
+      - description: IANA time zone for buckets, weekdays and hours (default UTC)
+        in: query
+        name: tz
+        type: string
+      - description: Set to previous to add the period of the same length just before
+        in: query
+        name: compare
+        type: string
+      - description: Break the time series down by source, country, device, browser,
+          os, link, or kind (people and bots)
+        in: query
+        name: split
+        type: string
       produces:
       - application/json
       responses:
@@ -569,8 +658,9 @@ paths:
       - links
   /links/{id}/analytics:
     get:
-      description: Get summary, time series, referrers, geo, and device/browser/OS
-        breakdowns for a link owned by the authenticated user
+      description: Get summary, time series, clicks by weekday and hour, referrers,
+        geo, and device/browser/OS breakdowns for a link owned by the authenticated
+        user. Buckets without clicks are included, up to 2000 buckets.
       parameters:
       - description: Link ID
         in: path
@@ -593,6 +683,19 @@ paths:
         in: query
         name: row_limit
         type: integer
+      - description: IANA time zone for buckets, weekdays and hours (default UTC)
+        in: query
+        name: tz
+        type: string
+      - description: Set to previous to add the period of the same length just before
+        in: query
+        name: compare
+        type: string
+      - description: Break the time series down by source, country, device, browser,
+          os, link, or kind (people and bots)
+        in: query
+        name: split
+        type: string
       produces:
       - application/json
       responses:
