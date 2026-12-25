@@ -21,6 +21,11 @@
   <img src=".github/assets/link-analytics-light.png" alt="A link's page in the snipr web app, with its clicks over time" width="860">
 </picture>
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/world-map-dark.png">
+  <img src=".github/assets/world-map-light.png" alt="Clicks by country on a world map, with a ranked list beside it" width="860">
+</picture>
+
 <sub>The web app at snipr.top, with sample data</sub>
 
 </div>
